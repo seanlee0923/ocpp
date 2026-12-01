@@ -39,7 +39,30 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go install golang.org/x/vuln/cmd/govulncheck@latest
-      - run: govulncheck ./...
+      # EXCEPTED lists called vulnerabilities accepted on purpose; any other
+      # called vulnerability fails the job. -format json always exits 0, so
+      # the check below decides the result.
+      #
+      # GO-2026-6278 (GHSA-w67g-5rqw-f597): gorilla/websocket v1.5.3 builds
+      # the client frame mask key with math/rand. The only fix is an untagged
+      # commit that also re-applies the dial/proxy rewrite v1.5.3 reverted.
+      # Since Go 1.22, math/rand's global functions draw from the runtime's
+      # ChaCha8 generator seeded by the OS, so the key is not predictable in
+      # practice. Remove the exception once gorilla tags a fixed release.
+      - name: govulncheck
+        shell: bash
+        env:
+          EXCEPTED: GO-2026-6278
+        run: |
+          govulncheck -format json ./... > govulncheck.json
+          called=$(jq -r 'select(.finding.trace[0].function != null) | .finding.osv' govulncheck.json | sort -u)
+          unexpected=$(grep -vxF -f <(tr ' ' '\n' <<<"$EXCEPTED") <<<"$called" || true)
+          if [ -n "$unexpected" ]; then
+            echo "::error::called vulnerabilities:" $unexpected
+            govulncheck ./... || true
+            exit 1
+          fi
+          echo "no called vulnerabilities besides the documented exceptions: $EXCEPTED"
 
   lint:
     runs-on: ubuntu-latest
