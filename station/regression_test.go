@@ -514,17 +514,22 @@ func TestCallRejectsInvalidOutgoingRequest(t *testing.T) {
 // not just a Call whose caller already set a shorter one.
 func TestCallAppliesCallTimeoutWhenCtxHasNoDeadline(t *testing.T) {
 	upgrader := websocket.Upgrader{Subprotocols: []string{string(protocol.OCPP16)}}
+	release := make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := upgrader.Upgrade(w, r, nil)
 		if err != nil {
 			return
 		}
+		defer conn.Close()
 		// Deliberately no reply: the CSMS never answers, so only
 		// Config.CallTimeout (not a caller ctx deadline, which this test
-		// never supplies) can end the Call.
-		_ = conn
+		// never supplies) can end the Call. The handler stays open to keep
+		// conn reachable: an abandoned hijacked conn is closed by its
+		// finalizer at the next GC, disconnecting the station mid-test.
+		<-release
 	}))
 	defer server.Close()
+	defer close(release)
 
 	st, err := station.New(station.Config{
 		URL: wsURL(server.URL), Identity: "CP-001", Version: protocol.OCPP16,
@@ -1350,6 +1355,17 @@ func TestStationStopInterruptsInFlightDial(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer listener.Close()
+	accepted := make(chan net.Conn, 8)
+	defer func() {
+		for {
+			select {
+			case conn := <-accepted:
+				_ = conn.Close()
+			default:
+				return
+			}
+		}
+	}()
 	go func() {
 		for {
 			conn, err := listener.Accept()
@@ -1357,8 +1373,14 @@ func TestStationStopInterruptsInFlightDial(t *testing.T) {
 				return
 			}
 			// Accept the TCP connection but never write an HTTP response,
-			// so the WebSocket handshake hangs indefinitely.
-			_ = conn
+			// so the WebSocket handshake hangs indefinitely. Keep conn
+			// reachable: an abandoned conn is closed by its finalizer at
+			// the next GC, failing the dial before Stop is exercised.
+			select {
+			case accepted <- conn:
+			default:
+				_ = conn.Close()
+			}
 		}
 	}()
 
