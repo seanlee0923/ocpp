@@ -9,6 +9,8 @@ the same major version.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-01
+
 ### Added
 
 - Added `protocol.DecodePayload[T]`, which applies the same schema validation
@@ -319,7 +321,8 @@ layer.
   helper (`callBooted`). Public method names, signatures, and behavior are
   unchanged.
 
-[Unreleased]: https://github.com/seanlee0923/ocpp/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/seanlee0923/ocpp/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/seanlee0923/ocpp/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/seanlee0923/ocpp/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/seanlee0923/ocpp/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/seanlee0923/ocpp/compare/v0.1.0...v0.2.0
