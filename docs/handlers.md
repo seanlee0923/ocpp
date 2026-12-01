@@ -60,4 +60,6 @@ OCPP 2.1 SEND는 `csms.HandleSend`로 등록한다. SEND에는 프로토콜 응�
 Router middleware는 등록 순서로 handler를 감싸며 여러 profile이 Router를 공유할 때는
 전달받은 version을 반드시 확인해야 한다. middleware는 `ctx`를 새로 만들어 다음 handler에
 넘길 수 있으므로, OpenTelemetry 같은 tracing도 전용 훅 없이 middleware만으로 연결할 수
-있다 — [`examples/otel-hook`](../examples/otel-hook)을 참고한다.
+있다 — [`examples/otel-hook`](../examples/otel-hook)을 참고한다. middleware는 스키마 검증과
+디코딩 전의 원본 payload를 받는다. 내용을 봐야 하면 `protocol.DecodePayload[T](payload)`로 typed
+handler와 같은 검증·디코딩 결과를 얻는다.

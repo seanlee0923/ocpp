@@ -1,4 +1,4 @@
-package jsonint
+package jsonint_test
 
 import (
 	"encoding/json"
@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/seanlee0923/ocpp/internal/jsonint"
 	"github.com/seanlee0923/ocpp/v201"
 )
 
@@ -39,7 +40,7 @@ func TestUnmarshalAcceptsIntegralNumbersForIntegerFields(t *testing.T) {
 		"byName": {"a": 10.0}
 	}`)
 	var got payload
-	if err := Unmarshal(data, &got); err != nil {
+	if err := jsonint.Unmarshal(data, &got); err != nil {
 		t.Fatal(err)
 	}
 	optional := 20000
@@ -61,7 +62,7 @@ func TestUnmarshalAcceptsIntegralNumbersForIntegerFields(t *testing.T) {
 
 func TestUnmarshalMatchesFieldNamesCaseInsensitively(t *testing.T) {
 	var got payload
-	if err := Unmarshal([]byte(`{"REQUIRED": 3.0}`), &got); err != nil {
+	if err := jsonint.Unmarshal([]byte(`{"REQUIRED": 3.0}`), &got); err != nil {
 		t.Fatal(err)
 	}
 	if got.Required != 3 {
@@ -73,7 +74,7 @@ func TestUnmarshalKeepsExactLiteralBeyondFloatPrecision(t *testing.T) {
 	// 2^53 + 1 is not representable as a float64; stripping the zero
 	// fraction textually must not round it to 2^53.
 	var got payload
-	if err := Unmarshal([]byte(`{"required": 9007199254740993.000}`), &got); err != nil {
+	if err := jsonint.Unmarshal([]byte(`{"required": 9007199254740993.000}`), &got); err != nil {
 		t.Fatal(err)
 	}
 	if got.Required != 9007199254740993 {
@@ -90,7 +91,7 @@ func TestUnmarshalRejectsNonIntegralAndOutOfRangeNumbers(t *testing.T) {
 		`{"optional": 2.5}`,
 	} {
 		var got payload
-		err := Unmarshal([]byte(raw), &got)
+		err := jsonint.Unmarshal([]byte(raw), &got)
 		var typeErr *json.UnmarshalTypeError
 		if !errors.As(err, &typeErr) {
 			t.Errorf("%s: error = %v, want *json.UnmarshalTypeError", raw, err)
@@ -100,7 +101,7 @@ func TestUnmarshalRejectsNonIntegralAndOutOfRangeNumbers(t *testing.T) {
 
 func TestUnmarshalPassesThroughSyntaxErrors(t *testing.T) {
 	var got payload
-	err := Unmarshal([]byte(`{"required": 1.0`), &got)
+	err := jsonint.Unmarshal([]byte(`{"required": 1.0`), &got)
 	var syntaxErr *json.SyntaxError
 	if !errors.As(err, &syntaxErr) {
 		t.Fatalf("error = %v, want *json.SyntaxError", err)
@@ -111,7 +112,7 @@ func TestUnmarshalResetsTargetBeforeRetrying(t *testing.T) {
 	// "items" decodes successfully on the first attempt (before "required"
 	// fails); the retry must start from a zero value, not append to it.
 	got := payload{Items: []inner{{Count: 99}}, Ratio: 2}
-	if err := Unmarshal([]byte(`{"items":[{"count":1}],"required":1.0}`), &got); err != nil {
+	if err := jsonint.Unmarshal([]byte(`{"items":[{"count":1}],"required":1.0}`), &got); err != nil {
 		t.Fatal(err)
 	}
 	want := payload{Required: 1, Items: []inner{{Count: 1}}}
@@ -122,7 +123,7 @@ func TestUnmarshalResetsTargetBeforeRetrying(t *testing.T) {
 
 func TestUnmarshalRejectsNonPointerTarget(t *testing.T) {
 	var got payload
-	if err := Unmarshal([]byte(`{"required": 1.0}`), got); err == nil {
+	if err := jsonint.Unmarshal([]byte(`{"required": 1.0}`), got); err == nil {
 		t.Fatal("non-pointer target accepted")
 	}
 }
@@ -140,7 +141,7 @@ func TestUnmarshalLeavesCustomDataUntouched(t *testing.T) {
 	if err := request.ValidateJSON(data); err != nil {
 		t.Fatal(err)
 	}
-	if err := Unmarshal(data, &request); err != nil {
+	if err := jsonint.Unmarshal(data, &request); err != nil {
 		t.Fatal(err)
 	}
 	if request.EVSEID != 1 || request.ChargingNeeds.AcChargingParameters.EnergyAmount != 20000 {

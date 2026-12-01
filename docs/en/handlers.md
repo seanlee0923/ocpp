@@ -73,3 +73,6 @@ profiles share a Router, middleware must check the version it receives.
 Middleware can construct a new `ctx` and pass it to the next handler, so
 tracing (e.g. OpenTelemetry) can be wired up as middleware with no dedicated
 hook needed — see [`examples/otel-hook`](../../examples/otel-hook).
+Middleware receives the raw payload before schema validation and decoding;
+to inspect its contents, `protocol.DecodePayload[T](payload)` returns the
+same validated, decoded value a typed handler gets.

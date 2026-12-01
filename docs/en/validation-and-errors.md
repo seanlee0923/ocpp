@@ -13,10 +13,13 @@ The OCPP 2.x schemas are JSON Schema draft-06, where `integer` means any
 number with a zero fractional part. Values such as `20000.0` or `2e4` pass
 validation as integers, and the typed handlers (`Handle`, `HandleSend`,
 `HandleAfter`) and `Call` decode them into the generated types' `int` fields.
-The same rule applies to OCPP 1.6 payloads. Calling `json.Unmarshal` on a
-generated type yourself — for example on the payload a router middleware or a
-raw `Handler` receives — still fails for such values, because `encoding/json`
-does not decode them into an `int`.
+The same rule applies to OCPP 1.6 payloads. Where you receive a raw payload,
+such as in router middleware or a raw `Handler`, use
+`protocol.DecodePayload[T](payload)` instead of calling `json.Unmarshal` on a
+generated type: it performs the same schema validation and decoding as the
+typed handlers. `json.Unmarshal` fails on such values, because
+`encoding/json` does not decode them into an `int`, and it skips schema
+validation.
 
 Inbound request violations are converted into an OCPP-J CALLERROR.
 

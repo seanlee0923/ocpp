@@ -9,6 +9,15 @@ the same major version.
 
 ## [Unreleased]
 
+### Added
+
+- Added `protocol.DecodePayload[T]`, which applies the same schema validation
+  and decoding as the typed handlers, including integers with a zero
+  fractional part, wherever a raw payload is received, such as in router
+  middleware or a raw `Handler`. Until now that meant calling
+  `json.Unmarshal` on a generated type, which skipped schema validation and
+  failed on such integers.
+
 ### Fixed
 
 - `csms` no longer answers `FormatViolation` for integers written with a zero

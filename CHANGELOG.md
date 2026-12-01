@@ -9,6 +9,13 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ## [Unreleased]
 
+### Added
+
+- `protocol.DecodePayload[T]` 추가 — router middleware나 raw `Handler`처럼 원본
+  payload를 받는 곳에서 typed handler와 같은 스키마 검증과 디코딩(소수부가 0인
+  정수 포함)을 수행한다. 지금까지는 생성 타입에 직접 `json.Unmarshal`해야 해서
+  스키마 검증을 건너뛰었고 소수부가 0인 정수에서 실패했다.
+
 ### Fixed
 
 - 소수부가 0인 정수(`20000.0`, `2e4` 등)를 `csms`가 `FormatViolation`으로 거부하던
