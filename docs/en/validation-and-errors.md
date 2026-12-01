@@ -9,6 +9,15 @@ format constraints. A value produced by calling `json.Unmarshal` directly is
 not automatically validated, so applications that use generated types on
 their own should call `Validate()` explicitly.
 
+The OCPP 2.x schemas are JSON Schema draft-06, where `integer` means any
+number with a zero fractional part. Values such as `20000.0` or `2e4` pass
+validation as integers, and the typed handlers (`Handle`, `HandleSend`,
+`HandleAfter`) and `Call` decode them into the generated types' `int` fields.
+The same rule applies to OCPP 1.6 payloads. Calling `json.Unmarshal` on a
+generated type yourself — for example on the payload a router middleware or a
+raw `Handler` receives — still fails for such values, because `encoding/json`
+does not decode them into an `int`.
+
 Inbound request violations are converted into an OCPP-J CALLERROR.
 
 | Constraint | Result |

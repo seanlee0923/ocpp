@@ -9,6 +9,17 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ## [Unreleased]
 
+### Fixed
+
+- 소수부가 0인 정수(`20000.0`, `2e4` 등)를 `csms`가 `FormatViolation`으로 거부하던
+  문제 수정([#2](https://github.com/seanlee0923/ocpp/issues/2)). OCPP 2.x 스키마는
+  JSON Schema draft-06이라 이런 값도 `integer`이고 스키마 검증도 통과시켰지만, 생성
+  타입의 `int` 필드로 디코딩하는 `encoding/json`이 정수 표기만 받아 검증과 디코딩이
+  어긋났다. 이제 `csms.Handle`/`HandleSend`/`HandleAfter`/`Call`과
+  `station.Handle`/`Call`이 이런 값을 `int`로 디코딩한다. 정상 표기 payload는 기존과
+  같은 경로로 처리되어 추가 비용이 없고, 생성 타입과 공개 API는 바뀌지 않는다.
+  OCPP 1.6 payload에도 같은 규칙을 적용한다.
+
 ## [0.3.0] - 2026-08-13
 
 ### Added

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 
+	"github.com/seanlee0923/ocpp/internal/jsonint"
 	"github.com/seanlee0923/ocpp/internal/validation"
 	"github.com/seanlee0923/ocpp/protocol"
 )
@@ -57,7 +58,7 @@ func HandleAfter[Request protocol.Payload, Confirmation protocol.Payload](
 	}
 	return router.HandleAfter(request.Version(), request.ActionName(), func(ctx context.Context, session *Session, raw json.RawMessage, response any) error {
 		var decoded Request
-		if err := json.Unmarshal(raw, &decoded); err != nil {
+		if err := jsonint.Unmarshal(raw, &decoded); err != nil {
 			return fmt.Errorf("decode request for after handler: %w", err)
 		}
 		result, ok := response.(Confirmation)
@@ -87,7 +88,7 @@ func HandleSend[Request protocol.Payload](router *Router, handler TypedSendHandl
 			return nil, err
 		}
 		var decoded Request
-		if err := json.Unmarshal(raw, &decoded); err != nil {
+		if err := jsonint.Unmarshal(raw, &decoded); err != nil {
 			return nil, err
 		}
 		return nil, handler(ctx, session, decoded)
@@ -133,7 +134,7 @@ func Handle[Request protocol.Payload, Confirmation protocol.Payload](
 		}
 
 		var decoded Request
-		if err := json.Unmarshal(raw, &decoded); err != nil {
+		if err := jsonint.Unmarshal(raw, &decoded); err != nil {
 			return nil, &CallError{
 				Code:        formatViolationCode(version),
 				Description: "request payload cannot be decoded",

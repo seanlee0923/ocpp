@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/seanlee0923/ocpp/internal/jsonint"
 	"github.com/seanlee0923/ocpp/protocol"
 )
 
@@ -72,7 +73,7 @@ func Call[Request protocol.Payload, Confirmation protocol.Payload](
 		if err := zero.ValidateJSON(outcome.payload); err != nil {
 			return zero, fmt.Errorf("station: invalid %s confirmation from CSMS: %w", request.ActionName(), err)
 		}
-		if err := json.Unmarshal(outcome.payload, &zero); err != nil {
+		if err := jsonint.Unmarshal(outcome.payload, &zero); err != nil {
 			return zero, fmt.Errorf("station: decode %s confirmation: %w", request.ActionName(), err)
 		}
 		return zero, nil

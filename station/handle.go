@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/seanlee0923/ocpp/internal/jsonint"
 	"github.com/seanlee0923/ocpp/protocol"
 )
 
@@ -47,7 +48,7 @@ func Handle[Request protocol.Payload, Confirmation protocol.Payload](
 			return nil, fmt.Errorf("station: invalid %s request from CSMS: %w", action, err)
 		}
 		var decoded Request
-		if err := json.Unmarshal(raw, &decoded); err != nil {
+		if err := jsonint.Unmarshal(raw, &decoded); err != nil {
 			return nil, fmt.Errorf("station: decode %s request: %w", action, err)
 		}
 		response, err := handler(ctx, decoded)

@@ -9,6 +9,20 @@ the same major version.
 
 ## [Unreleased]
 
+### Fixed
+
+- `csms` no longer answers `FormatViolation` for integers written with a zero
+  fractional part, such as `20000.0` or `2e4`
+  ([#2](https://github.com/seanlee0923/ocpp/issues/2)). The OCPP 2.x schemas
+  are JSON Schema draft-06, where these values are integers, and schema
+  validation already accepted them, but `encoding/json` only decodes a plain
+  integer literal into the generated types' `int` fields, so validation and
+  decoding disagreed. `csms.Handle`/`HandleSend`/`HandleAfter`/`Call` and
+  `station.Handle`/`Call` now decode such values into `int`. Payloads using
+  plain integer literals take the same path as before at no extra cost, and
+  the generated types and public API are unchanged. The same rule applies to
+  OCPP 1.6 payloads.
+
 ## [0.3.0] - 2026-08-13
 
 ### Added

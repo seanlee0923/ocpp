@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/seanlee0923/ocpp/internal/jsonint"
 	"github.com/seanlee0923/ocpp/protocol"
 )
 
@@ -114,7 +115,7 @@ func Call[Request protocol.Payload, Confirmation protocol.Payload](
 			finish(MetricOutboundCallFailed)
 			return zero, fmt.Errorf("invalid %s confirmation from Charging Station: %w", request.ActionName(), err)
 		}
-		if err := json.Unmarshal(outcome.result.Payload, &zero); err != nil {
+		if err := jsonint.Unmarshal(outcome.result.Payload, &zero); err != nil {
 			finish(MetricOutboundCallFailed)
 			return zero, fmt.Errorf("decode %s confirmation: %w", request.ActionName(), err)
 		}

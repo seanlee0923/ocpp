@@ -7,6 +7,12 @@ JSON으로 검증되어 unknown property, required, enum, 타입, 길이, 범위
 직접 `json.Unmarshal`한 값은 자동 검증되지 않으므로 애플리케이션에서 생성 타입을 별도로
 사용할 때는 `Validate()`를 호출한다.
 
+OCPP 2.x 스키마는 JSON Schema draft-06이라 `integer`가 소수부가 0인 모든 숫자를 뜻한다.
+`20000.0`이나 `2e4`도 정수로 검증을 통과하며, typed handler(`Handle`, `HandleSend`,
+`HandleAfter`)와 `Call`은 이 값을 생성 타입의 `int` 필드로 디코딩한다. OCPP 1.6 payload에도
+같은 규칙을 적용한다. 다만 router middleware나 raw `Handler`에서 받은 payload를 생성 타입으로
+직접 `json.Unmarshal`하면 `encoding/json`이 이런 값을 `int`로 받지 않아 오류가 난다.
+
 Inbound request 위반은 OCPP-J CALLERROR로 변환된다.
 
 | 제약 | 결과 |
