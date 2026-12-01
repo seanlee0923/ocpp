@@ -12,7 +12,7 @@ business rules inside handlers.
 go get github.com/seanlee0923/ocpp
 ```
 
-The project targets Go 1.26.5 or later.
+The project targets Go 1.26.11 or later.
 
 ## Minimal server
 

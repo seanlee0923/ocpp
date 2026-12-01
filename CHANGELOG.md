@@ -26,6 +26,9 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
   `station.Handle`/`Call`이 이런 값을 `int`로 디코딩한다. 정상 표기 payload는 기존과
   같은 경로로 처리되어 추가 비용이 없고, 생성 타입과 공개 API는 바뀌지 않는다.
   OCPP 1.6 payload에도 같은 규칙을 적용한다.
+- 표준 라이브러리 취약점 11건(`net/http`, `crypto/tls`, `crypto/x509`,
+  `net/textproto`, `encoding/asn1`; `GO-2026-6859` 등)을 반영해 Go 1.26.11로
+  툴체인 상향
 
 ## [0.3.0] - 2026-08-13
 

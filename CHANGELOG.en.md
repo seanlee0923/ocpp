@@ -31,6 +31,9 @@ the same major version.
   plain integer literals take the same path as before at no extra cost, and
   the generated types and public API are unchanged. The same rule applies to
   OCPP 1.6 payloads.
+- Go toolchain bumped to 1.26.11 to address 11 standard library
+  vulnerabilities in `net/http`, `crypto/tls`, `crypto/x509`, `net/textproto`
+  and `encoding/asn1` (`GO-2026-6859` and others)
 
 ## [0.3.0] - 2026-08-13
 

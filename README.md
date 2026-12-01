@@ -28,7 +28,7 @@ OCPP 1.6, 2.0.1, 2.1을 처리하며 공식 JSON Schema 기반 메시지 타입�
 
 ## 요구 사항
 
-- Go 1.26.5 이상
+- Go 1.26.11 이상
 - OCPP-J WebSocket을 사용하는 Charging Station
 
 주요 의존성:
