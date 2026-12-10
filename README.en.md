@@ -730,6 +730,9 @@ confirmation, err := station.Call[v16.BootNotificationRequest, v16.BootNotificat
 )
 ```
 
+`CallTimeout` (30s), `MaxPendingCalls` (100), and `HandshakeTimeout` (10s)
+default to the same values as in `csms`.
+
 Zero fields of `ReconnectPolicy` use the defaults (1s first delay, 60s cap,
 multiplier 2). So that Charging Stations do not all return at once after a
 CSMS restart, each delay gets a random addition of up to `RandomRange`

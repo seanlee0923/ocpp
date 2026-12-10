@@ -677,6 +677,9 @@ confirmation, err := station.Call[v16.BootNotificationRequest, v16.BootNotificat
 )
 ```
 
+`CallTimeout`(30초), `MaxPendingCalls`(100), `HandshakeTimeout`(10초)의 기본값은 `csms`와
+같습니다.
+
 `ReconnectPolicy`의 0 값 필드는 기본값(첫 지연 1초, 최대 60초, 배수 2)을 씁니다. CSMS
 재시작 뒤 충전기들이 한꺼번에 몰리지 않도록 매 지연에 `RandomRange`(기본값
 `InitialDelay`) 이하의 임의 시간을 더하며, 음수로 두면 끕니다.

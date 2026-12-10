@@ -45,6 +45,10 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 - `station.ReconnectPolicy`의 0 값 필드가 기본값을 선택한다: `InitialDelay` 1초,
   `MaxDelay` 60초(이전: 상한 없음), `Multiplier` 2(이전: 1), `RandomRange`는
   `InitialDelay`.
+- `station.Config`의 0 값이 `csms`와 같은 기본값을 선택한다: `CallTimeout` 30초,
+  `MaxPendingCalls` 100, `HandshakeTimeout` 10초. 이전에는 셋 다 무제한이어서
+  deadline 없는 `station.Call`이 영원히 반환하지 않을 수 있었다.
+  ([#8](https://github.com/seanlee0923/ocpp/issues/8))
 
 ## [0.4.0] - 2026-12-01
 

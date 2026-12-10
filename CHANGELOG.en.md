@@ -48,6 +48,10 @@ the same major version.
 - Zero fields of `station.ReconnectPolicy` select defaults: `InitialDelay` 1s,
   `MaxDelay` 60s (previously unbounded), `Multiplier` 2 (previously 1), and
   `RandomRange` equal to `InitialDelay`.
+- Zero values in `station.Config` select the same defaults as `csms`:
+  `CallTimeout` 30s, `MaxPendingCalls` 100, `HandshakeTimeout` 10s. All three
+  were previously unbounded, so a `station.Call` without a deadline could
+  block forever. ([#8](https://github.com/seanlee0923/ocpp/issues/8))
 
 ## [0.4.0] - 2026-12-01
 

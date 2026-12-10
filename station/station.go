@@ -27,6 +27,13 @@ const defaultMaxConcurrentHandlers = 16
 const defaultWriteTimeout = 10 * time.Second
 const defaultReadLimit = 1 << 20 // 1MB, matching csms.Config.ReadLimit's default
 
+// These match the corresponding csms.Config defaults.
+const (
+	defaultCallTimeout      = 30 * time.Second
+	defaultMaxPendingCalls  = 100
+	defaultHandshakeTimeout = 10 * time.Second
+)
+
 // disconnectHandlerGrace bounds how long Run waits, after a connection
 // ends, for that connection's in-flight dispatch-spawned handler
 // goroutines to actually exit before calling OnDisconnect and moving on to
@@ -148,14 +155,16 @@ func (policy ReconnectPolicy) backoff(attempt int) time.Duration {
 // Config controls a Station. Zero values select the documented default;
 // New rejects negative durations/limits.
 type Config struct {
-	URL                   string // base CSMS endpoint; Station appends "/"+Identity
-	Identity              string
-	Version               protocol.Version
-	BasicAuth             *BasicCredentials // nil = no Authorization header
-	TLSConfig             *tls.Config       // nil = ws://; non-nil enables wss:// (set Certificates here for mTLS)
-	ReconnectPolicy       *ReconnectPolicy  // nil = do not auto-reconnect
+	URL             string // base CSMS endpoint; Station appends "/"+Identity
+	Identity        string
+	Version         protocol.Version
+	BasicAuth       *BasicCredentials // nil = no Authorization header
+	TLSConfig       *tls.Config       // nil = ws://; non-nil enables wss:// (set Certificates here for mTLS)
+	ReconnectPolicy *ReconnectPolicy  // nil = do not auto-reconnect
+	// CallTimeout bounds an outbound Call whose ctx has no deadline, and each
+	// inbound handler invocation. Default: 30s.
 	CallTimeout           time.Duration
-	MaxPendingCalls       int
+	MaxPendingCalls       int // default 100; further Calls fail with ErrTooManyPendingCalls
 	MaxConcurrentHandlers int // default 16; bounds concurrent inbound CALL handler goroutines, matching csms.Config.MaxConcurrentHandlers
 	// MaxQueuedHandlers bounds how many inbound CALLs may be admitted
 	// (running or waiting for a free MaxConcurrentHandlers slot) at once.
@@ -164,7 +173,7 @@ type Config struct {
 	// instead of an unbounded number of goroutines piling up waiting for a
 	// slot.
 	MaxQueuedHandlers int
-	HandshakeTimeout  time.Duration
+	HandshakeTimeout  time.Duration // default 10s
 	// WriteTimeout bounds how long a single WebSocket write (an outbound
 	// Call's CALL frame, or an inbound CALL's CALLRESULT/CALLERROR
 	// response) may take, matching csms.Config.WriteTimeout. Default: 10s.
@@ -663,6 +672,15 @@ func New(config Config) (*Station, error) {
 	if readLimit == 0 {
 		readLimit = defaultReadLimit
 	}
+	if config.CallTimeout == 0 {
+		config.CallTimeout = defaultCallTimeout
+	}
+	if config.MaxPendingCalls == 0 {
+		config.MaxPendingCalls = defaultMaxPendingCalls
+	}
+	if config.HandshakeTimeout == 0 {
+		config.HandshakeTimeout = defaultHandshakeTimeout
+	}
 	if config.ReconnectPolicy != nil {
 		// A copy, so the caller's struct is neither modified nor read later.
 		policy := config.ReconnectPolicy.withDefaults()
@@ -819,8 +837,7 @@ func (s *Station) wait(ctx context.Context, delay time.Duration) error {
 }
 
 // dial connects to the CSMS. Stop()/ctx cancellation must interrupt an
-// in-flight handshake even when Config.HandshakeTimeout is left at its
-// zero-value default (no timeout) — but gorilla/websocket's DialContext
+// in-flight handshake without waiting for Config.HandshakeTimeout — but gorilla/websocket's DialContext
 // only converts ctx into a socket deadline when ctx.Deadline() is set; a
 // plain context.WithCancel has no effect on an already-blocked handshake
 // read. So dial captures the raw net.Conn as soon as the TCP connection is
