@@ -619,6 +619,11 @@ func (c *stationConn) send(ctx context.Context, message protocol.Message) error 
 	// Before the deadline is set, so a slow hook does not eat into it.
 	c.observeFrame(protocol.FrameOutbound, data)
 	deadline, hasDeadline := ctx.Deadline()
+	// The hook may have used up the time ctx had left. Writing with a deadline
+	// already past would time out, and a timed-out write is permanent.
+	if hasDeadline && !time.Now().Before(deadline) {
+		return context.DeadlineExceeded
+	}
 	// Whether the deadline actually handed to the socket is ctx's own, which
 	// decides how to report a timeout from it below.
 	deadlineFromCtx := hasDeadline
@@ -642,7 +647,11 @@ func (c *stationConn) send(ctx context.Context, message protocol.Message) error 
 		// context's own error and keep the transport detail in the message.
 		// Without this, a caller's errors.Is(err, context.DeadlineExceeded)
 		// is false for exactly their own deadline expiring.
-		return ctxWriteError(ctx, deadlineFromCtx, err)
+		result := ctxWriteError(ctx, deadlineFromCtx, err)
+		// gorilla/websocket fails every write after a failed one, so close the
+		// connection and let ReconnectPolicy replace it.
+		c.close(fmt.Errorf("%w: write failed: %v", ErrNotConnected, err))
+		return result
 	}
 	return nil
 }

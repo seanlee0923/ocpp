@@ -9,6 +9,13 @@ the same major version.
 
 ## [Unreleased]
 
+### Fixed
+- A write that timed out left the connection unable to send anything while
+  still open (`csms`, `station`). If the deadline has already passed, for
+  example after a slow `OnFrame` or while a `Call` waited its turn, nothing is
+  written and `context.DeadlineExceeded` is returned; if a write does fail, the
+  connection is closed so it can be re-established.
+  ([#18](https://github.com/seanlee0923/ocpp/issues/18))
 ## [0.5.0] - 2026-12-10
 
 ### Added

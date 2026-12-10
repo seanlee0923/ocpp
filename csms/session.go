@@ -248,6 +248,11 @@ func (s *Session) send(ctx context.Context, message protocol.Message) error {
 	// Before the deadline is set, so a slow hook does not eat into it.
 	s.observeFrame(protocol.FrameOutbound, data)
 	deadline, hasDeadline := ctx.Deadline()
+	// The hook may have used up the time ctx had left. Writing with a deadline
+	// already past would time out, and a timed-out write is permanent.
+	if hasDeadline && !time.Now().Before(deadline) {
+		return context.DeadlineExceeded
+	}
 	// Whether the deadline actually handed to the socket is ctx's own, which
 	// decides how to report a timeout from it below.
 	deadlineFromCtx := hasDeadline
@@ -275,7 +280,11 @@ func (s *Session) send(ctx context.Context, message protocol.Message) error {
 		// outbound-call metric, which classifyContextOutcome already derives
 		// from ctx.Err(). Report the context's own error, keeping the
 		// transport detail in the message.
-		return ctxWriteError(ctx, deadlineFromCtx, err)
+		result := ctxWriteError(ctx, deadlineFromCtx, err)
+		// gorilla/websocket fails every write after a failed one, so close the
+		// session and let the Charging Station reconnect.
+		_ = s.closeWithError(fmt.Errorf("%w: write failed: %v", ErrSessionClosed, err))
+		return result
 	}
 	s.markSent()
 	return nil

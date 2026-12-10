@@ -9,6 +9,12 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ## [Unreleased]
 
+### Fixed
+- 쓰기 timeout이 한 번 나면 그 연결로 아무것도 보낼 수 없게 되는데도 연결이 열려 있던
+  문제 수정(`csms`, `station`). 느린 `OnFrame`이나 차례를 기다린 `Call` 때문에 deadline이
+  지난 경우에는 이제 쓰지 않고 `context.DeadlineExceeded`를 반환하며, 쓰기가 실제로
+  실패하면 연결을 닫아 재접속하게 한다.
+  ([#18](https://github.com/seanlee0923/ocpp/issues/18))
 ## [0.5.0] - 2026-12-10
 
 ### Added
