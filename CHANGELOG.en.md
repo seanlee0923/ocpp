@@ -9,7 +9,10 @@ the same major version.
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-10
+
 ### Fixed
+
 - A write that timed out left the connection unable to send anything while
   still open (`csms`, `station`). If the deadline has already passed, for
   example after a slow `OnFrame` or while a `Call` waited its turn, nothing is
@@ -28,6 +31,7 @@ the same major version.
 - The registration restorer could be called several times for one session when
   messages arrived together.
   ([#22](https://github.com/seanlee0923/ocpp/issues/22))
+
 ## [0.5.0] - 2026-12-10
 
 ### Added
@@ -425,7 +429,8 @@ layer.
   helper (`callBooted`). Public method names, signatures, and behavior are
   unchanged.
 
-[Unreleased]: https://github.com/seanlee0923/ocpp/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/seanlee0923/ocpp/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/seanlee0923/ocpp/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/seanlee0923/ocpp/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/seanlee0923/ocpp/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/seanlee0923/ocpp/compare/v0.2.1...v0.3.0

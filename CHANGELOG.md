@@ -9,7 +9,10 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-10
+
 ### Fixed
+
 - 쓰기 timeout이 한 번 나면 그 연결로 아무것도 보낼 수 없게 되는데도 연결이 열려 있던
   문제 수정(`csms`, `station`). 느린 `OnFrame`이나 차례를 기다린 `Call` 때문에 deadline이
   지난 경우에는 이제 쓰지 않고 `context.DeadlineExceeded`를 반환하며, 쓰기가 실제로
@@ -24,6 +27,7 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
   ([#21](https://github.com/seanlee0923/ocpp/issues/21))
 - 메시지가 동시에 도착하면 registration restorer가 한 세션에 여러 번 호출되던 문제
   수정. ([#22](https://github.com/seanlee0923/ocpp/issues/22))
+
 ## [0.5.0] - 2026-12-10
 
 ### Added
@@ -370,7 +374,8 @@ OCPP 2.1(Edition 2)을 하나의 전송 계층에서 지원합니다.
   공통 제네릭 헬퍼(`callBooted`)로 정리. 공개 메서드 이름·시그니처와 동작은
   변경되지 않았다.
 
-[Unreleased]: https://github.com/seanlee0923/ocpp/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/seanlee0923/ocpp/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/seanlee0923/ocpp/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/seanlee0923/ocpp/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/seanlee0923/ocpp/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/seanlee0923/ocpp/compare/v0.2.1...v0.3.0
