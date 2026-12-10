@@ -1008,8 +1008,10 @@ func TestStationHandlerContextCanceledOnCallTimeout(t *testing.T) {
 func TestStationRejectsCallsOnceHandlerQueueIsFull(t *testing.T) {
 	connected := make(chan *csms.Session, 1)
 	server, err := csms.New(csms.Config{
-		Versions:  []protocol.Version{protocol.OCPP16},
-		OnConnect: func(session *csms.Session) { connected <- session },
+		Versions: []protocol.Version{protocol.OCPP16},
+		// Needed to have more than one CALL outstanding at the station.
+		AllowConcurrentCalls: true,
+		OnConnect:            func(session *csms.Session) { connected <- session },
 	})
 	if err != nil {
 		t.Fatal(err)

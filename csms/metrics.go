@@ -40,7 +40,7 @@ const (
 	MetricOutboundCallSent
 	// MetricOutboundCallCompleted carries Duration measured from just after
 	// the call was admitted into the pending-call table (i.e. it includes
-	// CALL marshal/write time, not strictly the interval after
+	// waiting for earlier calls and CALL marshal/write time, not strictly the interval after
 	// MetricOutboundCallSent) to a valid CALLRESULT.
 	MetricOutboundCallCompleted
 	// MetricOutboundCallFailed covers a remote CALLERROR, an undecodable or

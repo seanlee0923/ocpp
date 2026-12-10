@@ -291,11 +291,12 @@ func TestOutboundCallOverflowEmitsRejectedMetric(t *testing.T) {
 	var sequence atomic.Int64
 	recorder := newMetricRecorder()
 	server, err := New(Config{
-		Versions:          []protocol.Version{protocol.OCPP16},
-		MaxPendingCalls:   pendingLimit,
-		UniqueIDGenerator: func() string { return fmt.Sprintf("overflow-%d", sequence.Add(1)) },
-		OnConnect:         func(session *Session) { connected <- session },
-		Metrics:           recorder,
+		Versions:             []protocol.Version{protocol.OCPP16},
+		MaxPendingCalls:      pendingLimit,
+		AllowConcurrentCalls: true,
+		UniqueIDGenerator:    func() string { return fmt.Sprintf("overflow-%d", sequence.Add(1)) },
+		OnConnect:            func(session *Session) { connected <- session },
+		Metrics:              recorder,
 	})
 	if err != nil {
 		t.Fatal(err)

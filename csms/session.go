@@ -58,6 +58,7 @@ type Session struct {
 	ctx               context.Context
 	cancel            context.CancelCauseFunc
 	handlerSlots      chan struct{}
+	callSlot          chan struct{} // nil when concurrent CALLs are allowed
 	pendingSlots      chan struct{}
 	handlerWG         sync.WaitGroup
 	readDone          chan struct{}
@@ -163,6 +164,32 @@ func (s *Session) unregisterCall(id string) {
 	s.pendingMu.Lock()
 	delete(s.pending, id)
 	s.pendingMu.Unlock()
+}
+
+// acquireCallSlot waits for this session's turn to have a CALL in flight. The
+// returned function ends the turn.
+func (s *Session) acquireCallSlot(ctx context.Context) (func(), error) {
+	if s.callSlot == nil {
+		return func() {}, nil
+	}
+	select {
+	case s.callSlot <- struct{}{}:
+	case <-ctx.Done():
+		return nil, fmt.Errorf("waiting for the previous CALL: %w", ctx.Err())
+	case <-s.closed:
+		return nil, s.Err()
+	}
+	// A closing session fails its pending CALL, which frees the turn before
+	// s.closed is closed. s.ctx is canceled before that, so check it here
+	// instead of writing to a connection that is going away.
+	if s.ctx.Err() != nil {
+		<-s.callSlot
+		if cause := s.Err(); cause != nil {
+			return nil, cause
+		}
+		return nil, ErrSessionClosed
+	}
+	return func() { <-s.callSlot }, nil
 }
 
 func (s *Session) resolve(message protocol.Message) bool {

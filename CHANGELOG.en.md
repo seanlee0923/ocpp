@@ -11,6 +11,9 @@ the same major version.
 
 ### Added
 
+- Added `csms.Config.AllowConcurrentCalls` and
+  `station.Config.AllowConcurrentCalls`, which restore the previous behavior of
+  sending CALLs concurrently.
 - Added `SetRegistrationRestorer` to each profile, so an application can supply
   the registration state of a session that has not sent a BootNotification.
 - Added OCPP 2.1 `CALLRESULTERROR` (message type 5): `protocol.CallResultError`,
@@ -41,6 +44,10 @@ the same major version.
 
 ### Changed
 
+- `csms.Call` and `station.Call` send one CALL at a time per connection. OCPP-J
+  says not to send a CALL until the previous one is answered or has timed out
+  (SHALL NOT in 2.0.1 and 2.1). Later calls wait their turn, and the wait counts
+  against their context deadline. ([#7](https://github.com/seanlee0923/ocpp/issues/7))
 - Profiles now block only sessions whose BootNotification they answered with
   `Pending` or `Rejected`. A session that has not sent one is let through. To
   keep blocking it, return `RegistrationRejected` from

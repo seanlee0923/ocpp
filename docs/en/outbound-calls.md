@@ -18,8 +18,28 @@ registration, serialization, response correlation, and confirmation
 validation in a single step. It does not send if the request's OCPP version
 does not match the session's.
 
-If the call context has no deadline, `Config.CallTimeout` applies. Concurrent
-pending requests are capped by `Config.MaxPendingCalls`; exceeding it returns
+## One at a time
+
+OCPP-J says not to send a CALL until the previous one has been answered or has
+timed out. Concurrent `Call`s on one session are therefore put on the wire one
+at a time, and the later ones wait their turn. The wait counts against the
+context deadline (or `CallTimeout`), and a CALL that expires before its turn is
+never sent. Calls on different sessions do not affect each other.
+`station.Call` behaves the same way.
+
+An inbound handler that uses `Call` **before** returning its response queues
+behind any CALL already awaiting an answer. A peer that does not answer ours
+until its own is answered would leave both waiting until the timeout, so send
+follow-up CALLs from `HandleAfter`, which runs once the response is written.
+
+Set `Config.AllowConcurrentCalls` if you need to send concurrently despite the
+specification.
+
+## Limits
+
+If the call context has no deadline, `Config.CallTimeout` applies. Unfinished
+requests, including those waiting their turn, are capped by
+`Config.MaxPendingCalls`; exceeding it returns
 `ErrTooManyPendingCalls`. When a session closes, every pending CALL is
 released immediately with that closure's cause.
 

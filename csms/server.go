@@ -74,11 +74,13 @@ func (e *CallError) Error() string { return e.Description }
 // documented default except IdleTimeout, where zero disables idle detection.
 // Negative durations and limits are rejected.
 type Config struct {
-	Router                *Router
-	Versions              []protocol.Version
-	ReadLimit             int64
-	HandshakeTimeout      time.Duration
-	CallTimeout           time.Duration
+	Router           *Router
+	Versions         []protocol.Version
+	ReadLimit        int64
+	HandshakeTimeout time.Duration
+	CallTimeout      time.Duration
+	// MaxPendingCalls bounds each session's unfinished Calls, including those
+	// waiting their turn. Default: 100.
 	MaxPendingCalls       int
 	MaxConcurrentHandlers int
 	// MaxQueuedHandlers bounds how many inbound CALL/SEND messages may be
@@ -89,16 +91,24 @@ type Config struct {
 	// blocking the read loop (which would also stall reading this
 	// session's own outbound Call responses) or admitting an unbounded
 	// number of goroutines waiting for a slot.
-	MaxQueuedHandlers  int
-	UniqueIDGenerator  UniqueIDGenerator
-	OnDuplicateSession DuplicateSessionHandler
-	WriteTimeout       time.Duration
-	PingInterval       time.Duration
-	PongTimeout        time.Duration
-	IdleTimeout        time.Duration
-	CheckOrigin        func(*http.Request) bool
-	OnConnect          func(*Session)
-	OnDisconnect       func(*Session, error)
+	MaxQueuedHandlers int
+	// AllowConcurrentCalls lets Call send a CALL while an earlier one on the
+	// same connection is unanswered. By default CALLs are sent one at a time,
+	// as OCPP-J requires: a further Call waits until the earlier one is
+	// answered or gives up, and that wait counts against its ctx deadline.
+	// A handler that uses Call before returning its response can therefore
+	// stall against a peer that does not answer an outstanding CALL until its
+	// own is answered.
+	AllowConcurrentCalls bool
+	UniqueIDGenerator    UniqueIDGenerator
+	OnDuplicateSession   DuplicateSessionHandler
+	WriteTimeout         time.Duration
+	PingInterval         time.Duration
+	PongTimeout          time.Duration
+	IdleTimeout          time.Duration
+	CheckOrigin          func(*http.Request) bool
+	OnConnect            func(*Session)
+	OnDisconnect         func(*Session, error)
 	// OnCallResultError is called when an OCPP 2.1 Charging Station reports
 	// with a CALLRESULTERROR that it could not process a CALLRESULT this
 	// server sent. The message's ID is that of the original CALL. It runs
@@ -317,6 +327,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		uniqueIDGenerator: s.config.UniqueIDGenerator,
 		metricQueue:       s.metricQueue,
 		closed:            make(chan struct{}), connectedAt: time.Now(),
+	}
+	if !s.config.AllowConcurrentCalls {
+		session.callSlot = make(chan struct{}, 1)
 	}
 	session.state.Store(uint32(SessionActive))
 	session.lastReceivedAt.Store(session.connectedAt.UnixNano())

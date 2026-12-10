@@ -11,7 +11,8 @@ import (
 
 // Call sends a generated request to the CSMS and waits for the matching
 // generated confirmation or CALLERROR. It is the Station-initiated mirror
-// of csms.Call.
+// of csms.Call, including waiting for earlier Calls unless
+// Config.AllowConcurrentCalls is set.
 func Call[Request protocol.Payload, Confirmation protocol.Payload](
 	ctx context.Context,
 	s *Station,
@@ -60,6 +61,12 @@ func Call[Request protocol.Payload, Confirmation protocol.Payload](
 		callCtx, cancel = context.WithTimeout(ctx, s.config.CallTimeout)
 	}
 	defer cancel()
+
+	release, err := conn.acquireCallSlot(callCtx)
+	if err != nil {
+		return zero, err
+	}
+	defer release()
 
 	if err := conn.send(callCtx, protocol.Call{ID: id, Action: request.ActionName(), Payload: payload}); err != nil {
 		return zero, err

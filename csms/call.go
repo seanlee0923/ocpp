@@ -24,7 +24,9 @@ func (e *RemoteCallError) Error() string {
 }
 
 // Call sends a generated request to a Charging Station and waits for the
-// matching generated confirmation or CALLERROR.
+// matching generated confirmation or CALLERROR. Unless
+// Config.AllowConcurrentCalls is set, it first waits for earlier Calls on the
+// session to finish.
 func Call[Request protocol.Payload, Confirmation protocol.Payload](
 	ctx context.Context,
 	session *Session,
@@ -92,6 +94,12 @@ func Call[Request protocol.Payload, Confirmation protocol.Payload](
 		callCtx, cancel = context.WithTimeout(ctx, session.callTimeout)
 	}
 	defer cancel()
+	release, err := session.acquireCallSlot(callCtx)
+	if err != nil {
+		finish(classifyContextOutcome(callCtx.Err()))
+		return zero, err
+	}
+	defer release()
 	if err := session.send(callCtx, protocol.Call{ID: id, Action: request.ActionName(), Payload: payload}); err != nil {
 		finish(classifyContextOutcome(callCtx.Err()))
 		return zero, err

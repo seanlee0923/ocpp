@@ -163,8 +163,10 @@ type Config struct {
 	ReconnectPolicy *ReconnectPolicy  // nil = do not auto-reconnect
 	// CallTimeout bounds an outbound Call whose ctx has no deadline, and each
 	// inbound handler invocation. Default: 30s.
-	CallTimeout           time.Duration
-	MaxPendingCalls       int // default 100; further Calls fail with ErrTooManyPendingCalls
+	CallTimeout time.Duration
+	// MaxPendingCalls bounds unfinished Calls, including those waiting their
+	// turn; further ones fail with ErrTooManyPendingCalls. Default: 100.
+	MaxPendingCalls       int
 	MaxConcurrentHandlers int // default 16; bounds concurrent inbound CALL handler goroutines, matching csms.Config.MaxConcurrentHandlers
 	// MaxQueuedHandlers bounds how many inbound CALLs may be admitted
 	// (running or waiting for a free MaxConcurrentHandlers slot) at once.
@@ -218,9 +220,17 @@ type Config struct {
 	// CSMS that would otherwise send nothing for long stretches; when both
 	// are set, PongTimeout must be greater than PingInterval so at least
 	// one ping can be answered before the deadline expires.
-	PongTimeout  time.Duration
-	OnConnect    func(*Station)
-	OnDisconnect func(*Station, error)
+	PongTimeout time.Duration
+	// AllowConcurrentCalls lets Call send a CALL while an earlier one on the
+	// same connection is unanswered. By default CALLs are sent one at a time,
+	// as OCPP-J requires: a further Call waits until the earlier one is
+	// answered or gives up, and that wait counts against its ctx deadline.
+	// A handler that uses Call before returning its response can therefore
+	// stall against a peer that does not answer an outstanding CALL until its
+	// own is answered.
+	AllowConcurrentCalls bool
+	OnConnect            func(*Station)
+	OnDisconnect         func(*Station, error)
 	// OnCallResultError is called when an OCPP 2.1 CSMS reports with a
 	// CALLRESULTERROR that it could not process a CALLRESULT this Station
 	// sent. The message's ID is that of the original CALL. It runs like a
@@ -372,6 +382,7 @@ type stationConn struct {
 	ctx          context.Context
 	cancel       context.CancelFunc
 	writeMu      sync.Mutex
+	callSlot     chan struct{} // nil when concurrent CALLs are allowed
 	writeTimeout time.Duration
 	pongTimeout  time.Duration
 	pendingMu    sync.Mutex
@@ -523,6 +534,22 @@ func (c *stationConn) unregisterCall(id string) {
 		delete(c.pending, id)
 	}
 	c.pendingMu.Unlock()
+}
+
+// acquireCallSlot waits for this connection's turn to have a CALL in flight,
+// mirroring csms.Session.acquireCallSlot.
+func (c *stationConn) acquireCallSlot(ctx context.Context) (func(), error) {
+	if c.callSlot == nil {
+		return func() {}, nil
+	}
+	select {
+	case c.callSlot <- struct{}{}:
+		return func() { <-c.callSlot }, nil
+	case <-ctx.Done():
+		return nil, fmt.Errorf("station: waiting for the previous CALL: %w", ctx.Err())
+	case <-c.closed:
+		return nil, ErrNotConnected
+	}
 }
 
 func (c *stationConn) resolve(message protocol.Message) {
@@ -889,7 +916,11 @@ func (s *Station) dial(ctx context.Context) (*stationConn, error) {
 		return nil, err
 	}
 	conn.SetReadLimit(s.readLimit)
-	return newStationConn(ctx, conn, s.writeTimeout, s.pongTimeout), nil
+	connection := newStationConn(ctx, conn, s.writeTimeout, s.pongTimeout)
+	if !s.config.AllowConcurrentCalls {
+		connection.callSlot = make(chan struct{}, 1)
+	}
+	return connection, nil
 }
 
 // runConnection runs the read loop until it exits on its own (connection

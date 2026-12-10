@@ -11,6 +11,8 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ### Added
 
+- `csms.Config.AllowConcurrentCalls`, `station.Config.AllowConcurrentCalls` 추가 —
+  CALL을 동시에 보내던 이전 동작을 선택한다.
 - 각 profile에 `SetRegistrationRestorer` 추가 — BootNotification을 보내지 않은 세션의
   등록 상태를 애플리케이션이 알려줄 수 있다.
 - OCPP 2.1 `CALLRESULTERROR`(MessageType 5) 지원 — `protocol.CallResultError`,
@@ -39,6 +41,10 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ### Changed
 
+- `csms.Call`과 `station.Call`은 연결당 CALL을 하나씩 보낸다. OCPP-J는 앞의 CALL이
+  응답을 받거나 timeout되기 전에 다음 CALL을 보내지 말라고 한다(2.0.1/2.1은 SHALL NOT).
+  뒤의 호출은 차례를 기다리며 그 시간도 context deadline에 포함된다.
+  ([#7](https://github.com/seanlee0923/ocpp/issues/7))
 - profile은 이제 BootNotification에 `Pending`이나 `Rejected`로 답한 세션만 차단한다.
   BootNotification을 아직 보내지 않은 세션은 통과한다. 이전처럼 막으려면
   `SetRegistrationRestorer`에서 `RegistrationRejected`를 반환한다.

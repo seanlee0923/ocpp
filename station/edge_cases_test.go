@@ -120,6 +120,7 @@ func TestStationOutboundPendingCallLimit(t *testing.T) {
 
 	st, err := station.New(station.Config{
 		URL: wsURL(httpServer.URL), Identity: "CP-001", Version: protocol.OCPP16, MaxPendingCalls: pendingLimit,
+		AllowConcurrentCalls: true,
 	})
 	if err != nil {
 		t.Fatal(err)

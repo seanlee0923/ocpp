@@ -15,8 +15,24 @@ confirmation, err := csms.Call[v201.ResetRequest, v201.ResetConfirmation](
 `Call`은 request 검증, unique ID 생성, pending 등록, 직렬화, 응답 correlation과 confirmation
 검증을 한 번에 수행한다. request와 session의 OCPP version이 다르면 전송하지 않는다.
 
-호출 context에 deadline이 없으면 `Config.CallTimeout`이 적용된다. 동시 대기 요청은
-`Config.MaxPendingCalls`로 제한되며 초과 시 `ErrTooManyPendingCalls`가 반환된다. 세션이
+## 한 번에 하나씩
+
+OCPP-J는 앞의 CALL이 응답을 받거나 timeout되기 전에 다음 CALL을 보내지 말라고 한다. 그래서
+같은 세션의 `Call`을 동시에 여러 번 호출해도 CALL frame은 하나씩 전송되고, 뒤의 호출은 차례를
+기다린다. 기다리는 시간도 context deadline(또는 `CallTimeout`)에 포함되며, 차례가 오기 전에
+만료되면 그 CALL은 전송되지 않는다. 다른 세션의 호출은 서로 영향이 없다. `station.Call`도
+같다.
+
+inbound handler가 응답을 반환하기 **전에** `Call`을 하면, 이미 응답 대기 중인 CALL이 있을 때
+그 뒤에 줄을 선다. 상대가 자신의 CALL에 답을 받기 전까지 우리 CALL에 답하지 않는 구현이라면
+timeout까지 서로 기다리게 되므로, 후속 CALL은 응답을 보낸 뒤 실행되는 `HandleAfter`에서 보낸다.
+
+스펙을 따르지 않고 동시에 보내야 하면 `Config.AllowConcurrentCalls`를 설정한다.
+
+## 제한
+
+호출 context에 deadline이 없으면 `Config.CallTimeout`이 적용된다. 완료되지 않은 요청(차례를
+기다리는 것 포함)은 `Config.MaxPendingCalls`로 제한되며 초과 시 `ErrTooManyPendingCalls`가 반환된다. 세션이
 종료되면 모든 pending CALL은 해당 종료 원인으로 즉시 해제된다.
 
 Charging Station의 CALLERROR는 `*csms.RemoteCallError`다.
