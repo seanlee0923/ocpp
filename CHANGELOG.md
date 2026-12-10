@@ -9,6 +9,12 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ## [Unreleased]
 
+### Fixed
+
+- `station`이 `Stop`, `Reconnect`, context 취소 때 WebSocket close frame 없이 연결을 끊어
+  CSMS에 비정상 종료(1006)로 기록되던 문제 수정. 이제 1000을, 잘못된 메시지 때문에 끊을
+  때는 1002를 보낸다. ([#24](https://github.com/seanlee0923/ocpp/issues/24))
+
 ## [0.6.0] - 2026-12-10
 
 ### Added

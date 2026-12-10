@@ -508,8 +508,37 @@ func (c *stationConn) close(cause error) {
 		for _, response := range pending {
 			response <- callOutcome{err: cause}
 		}
+		c.sendCloseFrame(cause)
 		_ = c.conn.Close()
 	})
+}
+
+// closeFrameTimeout bounds the wait to write a close frame behind a stalled
+// write. It is much shorter than the write timeout because Stop waits for it.
+const closeFrameTimeout = time.Second
+
+// sendCloseFrame tells the CSMS why the Station is ending the connection, so
+// it can tell that apart from a broken link. Nothing is sent when the
+// connection failed by itself. Best effort: the connection is closed whether
+// or not the frame gets through.
+func (c *stationConn) sendCloseFrame(cause error) {
+	var code int
+	var reason string
+	switch {
+	case errors.Is(cause, ErrStopped), errors.Is(cause, context.Canceled), errors.Is(cause, context.DeadlineExceeded):
+		code, reason = websocket.CloseNormalClosure, "station stopped"
+	case errors.Is(cause, ErrReconnectRequested):
+		code, reason = websocket.CloseNormalClosure, "reconnecting"
+	case errors.Is(cause, protocol.ErrInvalidMessage):
+		code, reason = websocket.CloseProtocolError, "invalid OCPP message"
+	default:
+		return
+	}
+	timeout := closeFrameTimeout
+	if c.writeTimeout > 0 && c.writeTimeout < timeout {
+		timeout = c.writeTimeout
+	}
+	_ = c.conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(code, reason), time.Now().Add(timeout))
 }
 
 // waitHandlers blocks until every dispatch-spawned handler goroutine for

@@ -9,6 +9,14 @@ the same major version.
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed `station` dropping the connection without a WebSocket close frame on
+  `Stop`, `Reconnect` and context cancellation, which a CSMS records as an
+  abnormal closure (1006). It now sends 1000, or 1002 when it disconnects
+  because of an invalid message.
+  ([#24](https://github.com/seanlee0923/ocpp/issues/24))
+
 ## [0.6.0] - 2026-12-10
 
 ### Added
