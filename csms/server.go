@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -72,8 +73,16 @@ type CallError = protocol.HandlerError
 // documented default except IdleTimeout, where zero disables idle detection.
 // Negative durations and limits are rejected.
 type Config struct {
-	Router           *Router
-	Versions         []protocol.Version
+	Router   *Router
+	Versions []protocol.Version
+	// FallbackVersion, if set, is asked which version to use for a Charging
+	// Station that offers no WebSocket subprotocol at all, which OCPP-J does
+	// not allow but some deployed stations do. Return false to reject it. The
+	// version must be one of Versions. A station that offers only
+	// unsupported subprotocols is rejected without asking. It is called
+	// before authentication, so identity is not yet verified. Default: nil,
+	// rejecting such stations.
+	FallbackVersion  func(identity string, r *http.Request) (protocol.Version, bool)
 	ReadLimit        int64
 	HandshakeTimeout time.Duration
 	CallTimeout      time.Duration
@@ -280,6 +289,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	version, ok := negotiatedVersion(r, s.config.Versions)
+	if !ok && s.config.FallbackVersion != nil && len(websocket.Subprotocols(r)) == 0 {
+		version, ok = s.config.FallbackVersion(identity, r)
+		ok = ok && slices.Contains(s.config.Versions, version)
+	}
 	if !ok {
 		http.Error(w, "unsupported OCPP WebSocket subprotocol", http.StatusBadRequest)
 		return
@@ -326,10 +339,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
-	version, err = protocol.ParseVersion(conn.Subprotocol())
-	if err != nil {
-		_ = conn.Close()
-		return
+	// Empty when the station offered none and FallbackVersion chose one.
+	if selected := conn.Subprotocol(); selected != "" {
+		version, err = protocol.ParseVersion(selected)
+		if err != nil {
+			_ = conn.Close()
+			return
+		}
 	}
 	sessionContext, cancelSession := context.WithCancelCause(r.Context())
 	session := &Session{

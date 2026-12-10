@@ -11,6 +11,10 @@ the same major version.
 
 ### Added
 
+- Added `csms.Config.FallbackVersion`, which lets an application accept a
+  Charging Station that offers no WebSocket subprotocol by choosing its OCPP
+  version. Unset, such stations are rejected as before.
+  ([#14](https://github.com/seanlee0923/ocpp/issues/14))
 - Added `csms.Config.IgnoreInvalidMessages` and
   `station.Config.IgnoreInvalidMessages`, which drop a message that is not valid
   OCPP-J and keep the connection open.

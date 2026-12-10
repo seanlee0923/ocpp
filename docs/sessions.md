@@ -57,3 +57,24 @@ Heartbeat 같은 OCPP 메시지를 전혀 보내지 않는 충전소는 `ErrIdle
 실행 가능한 코드는 [`examples/duplicate-session`](../examples/duplicate-session),
 [`examples/graceful-shutdown`](../examples/graceful-shutdown)과
 [`examples/metrics-hook`](../examples/metrics-hook)(상태 endpoint 예시)를 참고한다.
+
+## 서브프로토콜이 없는 충전소
+
+OCPP-J는 충전소가 WebSocket 서브프로토콜로 버전을 알려야 한다고 정하며, 없으면 접속을
+거부한다. 이를 보내지 않는 기기를 받아야 하면 `Config.FallbackVersion`에서 버전을 정한다.
+
+```go
+var legacy = regexp.MustCompile(`^OLD-\d+$`)
+
+server, err := csms.New(csms.Config{
+    FallbackVersion: func(identity string, r *http.Request) (protocol.Version, bool) {
+        if legacy.MatchString(identity) {
+            return protocol.OCPP16, true
+        }
+        return "", false // 거부
+    },
+})
+```
+
+서브프로토콜을 하나도 보내지 않은 경우에만 호출한다. 지원하지 않는 값을 보낸 기기는
+그대로 거부한다. 인증 전에 호출되므로 identity는 아직 검증되지 않은 값이다.

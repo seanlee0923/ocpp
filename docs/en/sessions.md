@@ -70,3 +70,26 @@ Runnable code is available in
 [`examples/graceful-shutdown`](../../examples/graceful-shutdown), and
 [`examples/metrics-hook`](../../examples/metrics-hook) (a status endpoint
 example).
+
+## Stations without a subprotocol
+
+OCPP-J requires a Charging Station to name its version as a WebSocket
+subprotocol, and a connection without one is rejected. If you have to accept
+devices that send none, choose their version in `Config.FallbackVersion`.
+
+```go
+var legacy = regexp.MustCompile(`^OLD-\d+$`)
+
+server, err := csms.New(csms.Config{
+    FallbackVersion: func(identity string, r *http.Request) (protocol.Version, bool) {
+        if legacy.MatchString(identity) {
+            return protocol.OCPP16, true
+        }
+        return "", false // reject
+    },
+})
+```
+
+It is asked only when no subprotocol is offered at all; a station offering an
+unsupported one is still rejected. It runs before authentication, so the
+identity is not yet verified.

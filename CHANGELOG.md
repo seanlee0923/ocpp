@@ -11,6 +11,9 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ### Added
 
+- `csms.Config.FallbackVersion` 추가 — WebSocket 서브프로토콜을 보내지 않는 충전소의
+  OCPP 버전을 애플리케이션이 정해 받을 수 있다. 설정하지 않으면 이전처럼 거부한다.
+  ([#14](https://github.com/seanlee0923/ocpp/issues/14))
 - `csms.Config.IgnoreInvalidMessages`, `station.Config.IgnoreInvalidMessages` 추가 —
   유효한 OCPP-J가 아닌 메시지를 받아도 그 메시지만 버리고 연결을 유지한다.
   ([#15](https://github.com/seanlee0923/ocpp/issues/15))
