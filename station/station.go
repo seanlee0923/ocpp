@@ -340,8 +340,13 @@ func normalizeCallError(version protocol.Version, callError *CallError) protocol
 	if !validCallErrorCode(version, code) {
 		code = protocol.InternalError
 	}
+	value := callError.Details
+	// A []byte holds JSON; json.Marshal would encode it as base64.
+	if encoded, ok := value.([]byte); ok {
+		value = json.RawMessage(encoded)
+	}
 	details := json.RawMessage(`{}`)
-	if raw, err := json.Marshal(callError.Details); err == nil {
+	if raw, err := json.Marshal(value); err == nil {
 		var object map[string]json.RawMessage
 		if json.Unmarshal(raw, &object) == nil && object != nil {
 			details = raw

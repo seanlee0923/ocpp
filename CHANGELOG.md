@@ -18,6 +18,8 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 - 연결이 끊긴 뒤에도 슬롯을 기다리던 inbound 메시지의 handler가 실행될 수 있던 문제
   수정(`csms`, `station`). `MaxConcurrentHandlers: 1`에서 0.5.0부터 자주 발생했다.
   ([#19](https://github.com/seanlee0923/ocpp/issues/19))
+- `CallError.Details`에 `[]byte`를 넣으면 base64 문자열로 인코딩돼 빈 객체가 전송되던
+  문제 수정. JSON으로 취급한다. ([#20](https://github.com/seanlee0923/ocpp/issues/20))
 ## [0.5.0] - 2026-12-10
 
 ### Added

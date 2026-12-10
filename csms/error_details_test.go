@@ -37,3 +37,14 @@ func TestNonObjectErrorDetailsStillAnswersTheCall(t *testing.T) {
 		})
 	}
 }
+
+// A []byte holds JSON, like json.RawMessage; encoding it as base64 would
+// silently lose it.
+func TestByteSliceErrorDetailsAreSentAsJSON(t *testing.T) {
+	if got := string(errorDetails([]byte(`{"reason":"busy"}`))); got != `{"reason":"busy"}` {
+		t.Fatalf("details = %s", got)
+	}
+	if got := string(errorDetails([]byte(`not json`))); got != `{}` {
+		t.Fatalf("details = %s", got)
+	}
+}

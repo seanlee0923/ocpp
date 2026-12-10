@@ -20,6 +20,9 @@ the same major version.
   connection had closed (`csms`, `station`). Since 0.5.0 this happened often
   with `MaxConcurrentHandlers: 1`.
   ([#19](https://github.com/seanlee0923/ocpp/issues/19))
+- `CallError.Details` given as `[]byte` was encoded as a base64 string and so
+  sent as an empty object. It is now treated as JSON.
+  ([#20](https://github.com/seanlee0923/ocpp/issues/20))
 ## [0.5.0] - 2026-12-10
 
 ### Added
