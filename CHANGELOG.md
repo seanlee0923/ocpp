@@ -26,6 +26,8 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ### Fixed
 
+- `csms` 핸들러가 `CallError.Details`에 객체가 아닌 값(문자열, 배열 등)을 넣으면
+  CALLERROR가 인코딩되지 않아 CALL에 응답이 없던 문제 수정. 빈 객체로 보낸다.
 - profile이 재연결한 충전기의 모든 메시지를 `ProtocolError`로 거부하던 문제 수정.
   OCPP-J는 재연결 시 BootNotification을 다시 보내지 말라고 하는데, 등록 상태가 세션에만
   있어 CSMS 재시작이나 네트워크 순단 뒤 규정을 지키는 충전기가 동작하지 못했다.
@@ -43,6 +45,14 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ### Changed
 
+- `csms`와 `station`의 CALLERROR 타입을 `protocol`의 공통 타입으로 통일했다:
+  `protocol.ErrorCode`, `protocol.HandlerError`(`CallError`), `protocol.RemoteError`
+  (`RemoteCallError`). 두 패키지의 이름은 alias라 `errors.As` 한 번으로 어느 쪽 에러든
+  잡힌다. `csms`를 쓰는 코드는 그대로 컴파일된다. `station`에서는 `Code`가 `string`에서
+  `ErrorCode`로 바뀌어 `string` 변수를 넣던 코드는 `protocol.ErrorCode(code)` 변환이
+  필요하고, `CallError.Details`는 `json.RawMessage`에서 `any`가 됐다.
+  `station.RemoteCallError`의 에러 문자열은 `OCPP CALLERROR ...`로 바뀌었다.
+  ([#9](https://github.com/seanlee0923/ocpp/issues/9))
 - `go.mod`의 최소 Go 버전을 1.26.11에서 1.26.0으로 낮추고 `toolchain go1.26.11`로
   분리했다. 라이브러리를 쓰는 쪽이 특정 패치 버전을 강제받지 않는다. 표준 라이브러리
   보안 수정은 사용하는 쪽의 toolchain에 달려 있으므로 1.26.11 이상을 권장한다.

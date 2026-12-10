@@ -42,32 +42,29 @@ type DuplicateSessionAttempt struct {
 
 type DuplicateSessionHandler func(context.Context, DuplicateSessionAttempt) (DuplicateSessionDecision, error)
 
-type ErrorCode string
+// ErrorCode is the error code of a CALLERROR.
+type ErrorCode = protocol.ErrorCode
 
 const (
-	NotImplemented                ErrorCode = "NotImplemented"
-	NotSupported                  ErrorCode = "NotSupported"
-	FormationViolation            ErrorCode = "FormationViolation"
-	FormatViolation               ErrorCode = "FormatViolation"
-	InternalError                 ErrorCode = "InternalError"
-	ProtocolError                 ErrorCode = "ProtocolError"
-	SecurityError                 ErrorCode = "SecurityError"
-	PropertyConstraintViolation   ErrorCode = "PropertyConstraintViolation"
-	OccurenceConstraintViolation  ErrorCode = "OccurenceConstraintViolation"
-	OccurrenceConstraintViolation ErrorCode = "OccurrenceConstraintViolation"
-	TypeConstraintViolation       ErrorCode = "TypeConstraintViolation"
-	MessageTypeNotSupported       ErrorCode = "MessageTypeNotSupported"
-	RpcFrameworkError             ErrorCode = "RpcFrameworkError"
-	GenericError                  ErrorCode = "GenericError"
+	NotImplemented                = protocol.NotImplemented
+	NotSupported                  = protocol.NotSupported
+	FormationViolation            = protocol.FormationViolation
+	FormatViolation               = protocol.FormatViolation
+	InternalError                 = protocol.InternalError
+	ProtocolError                 = protocol.ProtocolError
+	SecurityError                 = protocol.SecurityError
+	PropertyConstraintViolation   = protocol.PropertyConstraintViolation
+	OccurenceConstraintViolation  = protocol.OccurenceConstraintViolation
+	OccurrenceConstraintViolation = protocol.OccurrenceConstraintViolation
+	TypeConstraintViolation       = protocol.TypeConstraintViolation
+	MessageTypeNotSupported       = protocol.MessageTypeNotSupported
+	RpcFrameworkError             = protocol.RpcFrameworkError
+	GenericError                  = protocol.GenericError
 )
 
-type CallError struct {
-	Code        ErrorCode
-	Description string
-	Details     any
-}
-
-func (e *CallError) Error() string { return e.Description }
+// CallError is returned by a handler to choose the CALLERROR that answers a
+// CALL.
+type CallError = protocol.HandlerError
 
 // Config controls a CSMS Server. Construct it with keyed fields: new optional
 // fields may be added in backward-compatible releases. Zero values select the
@@ -931,20 +928,13 @@ func (s *Server) handleCall(ctx context.Context, session *Session, call protocol
 	if !validErrorCode(session.version, callError.Code) {
 		callError = &CallError{Code: InternalError, Description: "internal error", Details: map[string]any{}}
 	}
-	callError.Description = truncateRunes(callError.Description, protocol.MaxErrorDescriptionLength)
-	details := callError.Details
-	if details == nil {
-		details = map[string]any{}
-	}
-	raw, marshalErr := jsonMarshal(details)
-	if marshalErr != nil {
-		raw = []byte(`{}`)
-	}
+	description := truncateRunes(callError.Description, protocol.MaxErrorDescriptionLength)
+	raw := errorDetails(callError.Details)
 	record.Level, record.Event, record.ErrorCode, record.Reason = LogWarn, LogCallRejected, callError.Code, "handler_error"
 	s.log(ctx, record)
 	metric.Type, metric.Duration, metric.ErrorCode = MetricCallRejected, time.Since(start), callError.Code
 	session.recordMetric(metric)
-	_ = session.send(ctx, protocol.CallError{ID: call.ID, Code: string(callError.Code), Description: callError.Description, Details: raw})
+	_ = session.send(ctx, protocol.CallError{ID: call.ID, Code: string(callError.Code), Description: description, Details: raw})
 }
 
 func (s *Server) runAfterHandlers(session *Session, call protocol.Call, response any) {

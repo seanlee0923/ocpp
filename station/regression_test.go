@@ -334,15 +334,15 @@ func stationCallErrorCode(t *testing.T, version protocol.Version, code string) c
 	switch version {
 	case protocol.OCPP16:
 		err = station.Handle(st, func(context.Context, v16.DataTransferRequest) (v16.DataTransferConfirmation, error) {
-			return v16.DataTransferConfirmation{}, &station.CallError{Code: code, Description: "test"}
+			return v16.DataTransferConfirmation{}, &station.CallError{Code: protocol.ErrorCode(code), Description: "test"}
 		})
 	case protocol.OCPP201:
 		err = station.Handle(st, func(context.Context, v201.DataTransferRequest) (v201.DataTransferConfirmation, error) {
-			return v201.DataTransferConfirmation{}, &station.CallError{Code: code, Description: "test"}
+			return v201.DataTransferConfirmation{}, &station.CallError{Code: protocol.ErrorCode(code), Description: "test"}
 		})
 	case protocol.OCPP21:
 		err = station.Handle(st, func(context.Context, v21.DataTransferRequest) (v21.DataTransferConfirmation, error) {
-			return v21.DataTransferConfirmation{}, &station.CallError{Code: code, Description: "test"}
+			return v21.DataTransferConfirmation{}, &station.CallError{Code: protocol.ErrorCode(code), Description: "test"}
 		})
 	}
 	if err != nil {
@@ -579,7 +579,7 @@ func TestCallReturnsRemoteCallError(t *testing.T) {
 	if !errors.As(err, &remote) {
 		t.Fatalf("error = %v, want a *station.RemoteCallError", err)
 	}
-	if remote.Code != string(csms.NotSupported) || remote.Description != "reset is disabled" {
+	if remote.Code != csms.NotSupported || remote.Description != "reset is disabled" {
 		t.Fatalf("RemoteCallError = %+v, want Code=%q Description=%q", remote, csms.NotSupported, "reset is disabled")
 	}
 }

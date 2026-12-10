@@ -304,62 +304,49 @@ type callOutcome struct {
 
 // RemoteCallError is a CALLERROR returned by the CSMS in response to a
 // Station-initiated Call.
-type RemoteCallError struct {
-	Code        string
-	Description string
-	Details     json.RawMessage
-}
-
-func (e *RemoteCallError) Error() string {
-	return fmt.Sprintf("station: CALLERROR %s: %s", e.Code, e.Description)
-}
+type RemoteCallError = protocol.RemoteError
 
 // CallError lets a Handle handler control the CALLERROR's code and
 // description precisely, instead of the default "InternalError" wrapping
 // any other returned error.
-type CallError struct {
-	Code        string
-	Description string
-	Details     json.RawMessage
-}
-
-func (e *CallError) Error() string { return e.Description }
+type CallError = protocol.HandlerError
 
 // normalizeCallError makes a handler-returned *CallError's fields safe to
 // encode as a wire CALLERROR before ever attempting to send it, mirroring
 // how csms's handleCall validates/truncates a handler-returned CallError.
-// Without this, a handler that returns an invalid code (empty or over
-// protocol.MaxErrorCodeLength), an overlong description, or Details that
-// isn't a JSON object makes protocol.Encode fail — and since dispatch's
-// conn.send call ignores that error (there is nothing else useful to do
-// with it at that point), the CSMS would be left with no response at all
-// for a CALL it's waiting on, rather than a well-formed one.
-func normalizeCallError(version protocol.Version, code, description string, details json.RawMessage) (string, string, json.RawMessage) {
+// Without this, a handler that returns an invalid code, an overlong
+// description, or Details that isn't a JSON object makes protocol.Encode
+// fail, and the CSMS would be left with no response at all.
+func normalizeCallError(version protocol.Version, callError *CallError) protocol.CallError {
+	code := callError.Code
 	if !validCallErrorCode(version, code) {
-		code = "InternalError"
+		code = protocol.InternalError
 	}
-	description = truncateRunes(description, protocol.MaxErrorDescriptionLength)
-	if len(details) == 0 {
-		return code, description, json.RawMessage(`{}`)
+	details := json.RawMessage(`{}`)
+	if raw, err := json.Marshal(callError.Details); err == nil {
+		var object map[string]json.RawMessage
+		if json.Unmarshal(raw, &object) == nil && object != nil {
+			details = raw
+		}
 	}
-	var object map[string]json.RawMessage
-	if json.Unmarshal(details, &object) != nil || object == nil {
-		details = json.RawMessage(`{}`)
+	return protocol.CallError{
+		Code:        string(code),
+		Description: truncateRunes(callError.Description, protocol.MaxErrorDescriptionLength),
+		Details:     details,
 	}
-	return code, description, details
 }
 
-func validCallErrorCode(version protocol.Version, code string) bool {
+func validCallErrorCode(version protocol.Version, code protocol.ErrorCode) bool {
 	switch code {
-	case "NotImplemented", "NotSupported", "InternalError", "ProtocolError", "SecurityError",
-		"PropertyConstraintViolation", "TypeConstraintViolation", "GenericError":
+	case protocol.NotImplemented, protocol.NotSupported, protocol.InternalError, protocol.ProtocolError,
+		protocol.SecurityError, protocol.PropertyConstraintViolation, protocol.TypeConstraintViolation, protocol.GenericError:
 		return true
 	}
 	if version == protocol.OCPP16 {
-		return code == "FormationViolation" || code == "OccurenceConstraintViolation"
+		return code == protocol.FormationViolation || code == protocol.OccurenceConstraintViolation
 	}
-	return code == "FormatViolation" || code == "OccurrenceConstraintViolation" ||
-		code == "MessageTypeNotSupported" || code == "RpcFrameworkError"
+	return code == protocol.FormatViolation || code == protocol.OccurrenceConstraintViolation ||
+		code == protocol.MessageTypeNotSupported || code == protocol.RpcFrameworkError
 }
 
 func truncateRunes(value string, limit int) string {
@@ -570,7 +557,7 @@ func (c *stationConn) resolve(message protocol.Message) {
 	case protocol.CallResult:
 		response <- callOutcome{payload: value.Payload}
 	case protocol.CallError:
-		response <- callOutcome{err: &RemoteCallError{Code: value.Code, Description: value.Description, Details: value.Details}}
+		response <- callOutcome{err: &RemoteCallError{Code: protocol.ErrorCode(value.Code), Description: value.Description, Details: value.Details}}
 	default:
 		response <- callOutcome{err: fmt.Errorf("station: unexpected response type %d", message.Type())}
 	}
@@ -1109,8 +1096,9 @@ func (s *Station) dispatch(conn *stationConn, call protocol.Call) {
 		if err != nil {
 			var callErr *CallError
 			if errors.As(err, &callErr) {
-				code, description, details := normalizeCallError(s.config.Version, callErr.Code, callErr.Description, callErr.Details)
-				_ = conn.send(ctx, protocol.CallError{ID: call.ID, Code: code, Description: description, Details: details})
+				response := normalizeCallError(s.config.Version, callErr)
+				response.ID = call.ID
+				_ = conn.send(ctx, response)
 				return
 			}
 			// A plain (non-*CallError) handler error is never sent as-is:

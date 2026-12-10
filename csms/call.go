@@ -13,15 +13,7 @@ import (
 )
 
 // RemoteCallError is a CALLERROR returned by a Charging Station.
-type RemoteCallError struct {
-	Code        ErrorCode
-	Description string
-	Details     json.RawMessage
-}
-
-func (e *RemoteCallError) Error() string {
-	return fmt.Sprintf("OCPP CALLERROR %s: %s", e.Code, e.Description)
-}
+type RemoteCallError = protocol.RemoteError
 
 // Call sends a generated request to a Charging Station and waits for the
 // matching generated confirmation or CALLERROR. Unless

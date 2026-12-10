@@ -44,3 +44,10 @@ A plain Go error returned by a handler becomes an `InternalError` that does
 not expose its internal content. Public close reasons and structured logs
 likewise never include credentials, payloads, idTokens, or handler error
 strings.
+
+## CALLERROR types
+
+`csms` and `station` share one type for the `CallError` a handler returns and
+one for the `RemoteCallError` a peer sends (`protocol.HandlerError`,
+`protocol.RemoteError`), so `errors.As` with either package name matches.
+`Details` must encode to a JSON object; anything else is sent as an empty one.

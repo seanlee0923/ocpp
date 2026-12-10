@@ -33,3 +33,9 @@ sentinel이 있다. 문자열을 비교하지 말고 `errors.Is`를 사용한다
 
 handler의 일반 Go error는 내부 내용을 노출하지 않는 `InternalError`가 된다. 공개 close reason과
 구조화 로그에도 credential, payload, idToken과 handler error 문자열을 포함하지 않는다.
+
+## CALLERROR 타입
+
+handler에서 반환하는 `CallError`와 상대가 보낸 `RemoteCallError`는 `csms`와 `station`이 같은
+타입을 쓴다(`protocol.HandlerError`, `protocol.RemoteError`). 어느 쪽 이름으로 `errors.As`를
+해도 잡힌다. `Details`는 JSON 객체로 인코딩되는 값이어야 하며, 아니면 빈 객체로 전송된다.

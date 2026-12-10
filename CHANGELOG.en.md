@@ -28,6 +28,9 @@ the same major version.
 
 ### Fixed
 
+- A `csms` handler returning `CallError.Details` that is not an object (a
+  string, an array) no longer leaves the CALL unanswered because the CALLERROR
+  could not be encoded; an empty object is sent.
 - Profiles no longer reject every message from a reconnected Charging Station
   with `ProtocolError`. OCPP-J says not to send BootNotification again on
   reconnect, but the registration state lived only on the session, so
@@ -46,6 +49,15 @@ the same major version.
 
 ### Changed
 
+- The CALLERROR types of `csms` and `station` are now shared types in
+  `protocol`: `protocol.ErrorCode`, `protocol.HandlerError` (`CallError`), and
+  `protocol.RemoteError` (`RemoteCallError`). The package names are aliases, so
+  one `errors.As` matches either. Code using `csms` compiles unchanged. In
+  `station`, `Code` changed from `string` to `ErrorCode`, so code assigning a
+  `string` variable needs `protocol.ErrorCode(code)`; `CallError.Details`
+  changed from `json.RawMessage` to `any`; and the error text of
+  `station.RemoteCallError` now starts with `OCPP CALLERROR`.
+  ([#9](https://github.com/seanlee0923/ocpp/issues/9))
 - Lowered the minimum Go version in `go.mod` from 1.26.11 to 1.26.0, with
   `toolchain go1.26.11` kept separately, so consumers are not forced onto a
   patch release. Standard library security fixes depend on your own toolchain,
