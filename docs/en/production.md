@@ -14,7 +14,9 @@ shutdown context enough deadline for business handlers to finish cleanly.
 - `HandshakeTimeout`: caps the upgrade
 - `CallTimeout`: caps an outbound CALL with no deadline
 - `MaxPendingCalls`: per-session cap on pending outbound requests
-- `MaxConcurrentHandlers`: per-session cap on concurrently running inbound handlers
+- `MaxConcurrentHandlers`: per-session cap on concurrently running inbound
+  handlers. With 1, messages are handled one at a time in arrival order (with
+  more, order is not guaranteed)
 - `WriteTimeout`, `PingInterval`, `PongTimeout`, `IdleTimeout`: connection lifecycle
 
 A negative `PingInterval` or `PongTimeout` disables it.

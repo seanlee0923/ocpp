@@ -32,6 +32,9 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ### Fixed
 
+- `MaxConcurrentHandlers: 1`이어도 inbound 메시지가 도착 순서와 다르게 처리되던 문제
+  수정. 1이면 이제 도착한 순서대로 하나씩 처리한다(`csms`, `station`).
+  ([#13](https://github.com/seanlee0923/ocpp/issues/13))
 - `csms` 핸들러가 `CallError.Details`에 객체가 아닌 값(문자열, 배열 등)을 넣으면
   CALLERROR가 인코딩되지 않아 CALL에 응답이 없던 문제 수정. 빈 객체로 보낸다.
 - profile이 재연결한 충전기의 모든 메시지를 `ProtocolError`로 거부하던 문제 수정.

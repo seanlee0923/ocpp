@@ -79,7 +79,10 @@ type Config struct {
 	CallTimeout      time.Duration
 	// MaxPendingCalls bounds each session's unfinished Calls, including those
 	// waiting their turn. Default: 100.
-	MaxPendingCalls       int
+	MaxPendingCalls int
+	// MaxConcurrentHandlers bounds how many inbound handlers run at once per
+	// session. Default: 16. With 1, messages are handled one at a time in
+	// the order they arrived; with more, the order is not guaranteed.
 	MaxConcurrentHandlers int
 	// MaxQueuedHandlers bounds how many inbound CALL/SEND messages may be
 	// admitted (running or waiting for a free MaxConcurrentHandlers slot)

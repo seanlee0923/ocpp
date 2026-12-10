@@ -42,22 +42,25 @@ type callOutcome struct {
 // Applications may inspect it, close it, and pass it to Call or typed profile
 // methods. Raw frame writes are intentionally not exposed.
 type Session struct {
-	identity          string
-	version           protocol.Version
-	principal         Principal
-	conn              *websocket.Conn
-	writeMu           sync.Mutex
-	pendingMu         sync.Mutex
-	pending           map[string]chan callOutcome
-	maxPendingCalls   int
-	callTimeout       time.Duration
-	writeTimeout      time.Duration
-	pingInterval      time.Duration
-	pongTimeout       time.Duration
-	idleTimeout       time.Duration
-	ctx               context.Context
-	cancel            context.CancelCauseFunc
-	handlerSlots      chan struct{}
+	identity        string
+	version         protocol.Version
+	principal       Principal
+	conn            *websocket.Conn
+	writeMu         sync.Mutex
+	pendingMu       sync.Mutex
+	pending         map[string]chan callOutcome
+	maxPendingCalls int
+	callTimeout     time.Duration
+	writeTimeout    time.Duration
+	pingInterval    time.Duration
+	pongTimeout     time.Duration
+	idleTimeout     time.Duration
+	ctx             context.Context
+	cancel          context.CancelCauseFunc
+	handlerSlots    chan struct{}
+	// lastHandler is closed when the most recently admitted handler finishes.
+	// Only the read loop touches it.
+	lastHandler       chan struct{}
 	callSlot          chan struct{} // nil when concurrent CALLs are allowed
 	onFrame           func(protocol.Frame)
 	pendingSlots      chan struct{}
@@ -378,10 +381,24 @@ func (s *Session) startHandler(run func(context.Context)) error {
 	default:
 		return ErrHandlerQueueFull
 	}
+	// With a single handler slot, each handler also waits for the one before
+	// it, so messages are handled in arrival order. The slot alone would not
+	// do that: goroutines do not reach it in the order they were started.
+	var previous, finished chan struct{}
+	if cap(s.handlerSlots) == 1 {
+		previous, finished = s.lastHandler, make(chan struct{})
+		s.lastHandler = finished
+	}
 	s.handlerWG.Add(1)
 	go func() {
 		defer s.handlerWG.Done()
 		defer func() { <-s.pendingSlots }()
+		if finished != nil {
+			defer close(finished)
+		}
+		if previous != nil {
+			<-previous
+		}
 		select {
 		case s.handlerSlots <- struct{}{}:
 		case <-s.ctx.Done():

@@ -167,8 +167,11 @@ type Config struct {
 	CallTimeout time.Duration
 	// MaxPendingCalls bounds unfinished Calls, including those waiting their
 	// turn; further ones fail with ErrTooManyPendingCalls. Default: 100.
-	MaxPendingCalls       int
-	MaxConcurrentHandlers int // default 16; bounds concurrent inbound CALL handler goroutines, matching csms.Config.MaxConcurrentHandlers
+	MaxPendingCalls int
+	// MaxConcurrentHandlers bounds how many inbound handlers run at once.
+	// Default: 16. With 1, messages are handled one at a time in the order
+	// they arrived; with more, the order is not guaranteed.
+	MaxConcurrentHandlers int
 	// MaxQueuedHandlers bounds how many inbound CALLs may be admitted
 	// (running or waiting for a free MaxConcurrentHandlers slot) at once.
 	// Default: 4x MaxConcurrentHandlers, matching csms.Config.MaxQueuedHandlers.
@@ -393,6 +396,9 @@ type stationConn struct {
 	closed       chan struct{}
 	closeOnce    sync.Once
 	handlerWG    sync.WaitGroup
+	// lastHandler is closed when the most recently admitted handler finishes.
+	// Only the read loop touches it.
+	lastHandler chan struct{}
 }
 
 // newStationConn derives conn's ctx from parent (Run's ctx), not
@@ -1044,10 +1050,13 @@ func (s *Station) dispatchCallResultError(conn *stationConn, message protocol.Ca
 	default:
 		return
 	}
+	previous, finished := s.nextInOrder(conn)
 	conn.handlerWG.Add(1)
 	go func() {
 		defer conn.handlerWG.Done()
 		defer func() { <-s.pendingSlots }()
+		defer endTurn(finished)
+		waitTurn(previous)
 		select {
 		case s.handlerSlots <- struct{}{}:
 		case <-conn.closed:
@@ -1059,6 +1068,33 @@ func (s *Station) dispatchCallResultError(conn *stationConn, message protocol.Ca
 		}()
 		s.config.OnCallResultError(s, message)
 	}()
+}
+
+// nextInOrder, with a single handler slot, returns the channel the next
+// handler must wait on (nil if none) and the one it must close when done, so
+// messages are handled in arrival order, mirroring
+// csms.Session.startHandler. Both are nil with more slots.
+func (s *Station) nextInOrder(conn *stationConn) (previous, finished chan struct{}) {
+	if cap(s.handlerSlots) != 1 {
+		return nil, nil
+	}
+	previous, finished = conn.lastHandler, make(chan struct{})
+	conn.lastHandler = finished
+	return previous, finished
+}
+
+// waitTurn blocks until previous, if any, is closed.
+func waitTurn(previous chan struct{}) {
+	if previous != nil {
+		<-previous
+	}
+}
+
+// endTurn closes finished, if any.
+func endTurn(finished chan struct{}) {
+	if finished != nil {
+		close(finished)
+	}
 }
 
 // dispatch admits and runs a registered handler for an inbound CALL. Like
@@ -1097,10 +1133,13 @@ func (s *Station) dispatch(conn *stationConn, call protocol.Call) {
 		})
 		return
 	}
+	previous, finished := s.nextInOrder(conn)
 	conn.handlerWG.Add(1)
 	go func() {
 		defer conn.handlerWG.Done()
 		defer func() { <-s.pendingSlots }()
+		defer endTurn(finished)
+		waitTurn(previous)
 		select {
 		case s.handlerSlots <- struct{}{}:
 		case <-conn.closed:

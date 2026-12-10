@@ -14,7 +14,8 @@
 - `HandshakeTimeout`: upgrade 제한
 - `CallTimeout`: deadline 없는 outbound CALL 제한
 - `MaxPendingCalls`: 세션별 outbound 대기 요청 상한
-- `MaxConcurrentHandlers`: 세션별 inbound handler 동시 실행 상한
+- `MaxConcurrentHandlers`: 세션별 inbound handler 동시 실행 상한. 1이면 도착한 순서대로
+  하나씩 처리한다(2 이상은 순서를 보장하지 않는다)
 - `WriteTimeout`, `PingInterval`, `PongTimeout`, `IdleTimeout`: 연결 생명주기
 
 `PingInterval`과 `PongTimeout`은 음수로 두면 꺼진다.

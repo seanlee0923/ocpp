@@ -35,6 +35,9 @@ the same major version.
 
 ### Fixed
 
+- With `MaxConcurrentHandlers: 1`, inbound messages could still be handled out
+  of order. They are now handled one at a time in arrival order, in both `csms`
+  and `station`. ([#13](https://github.com/seanlee0923/ocpp/issues/13))
 - A `csms` handler returning `CallError.Details` that is not an object (a
   string, an array) no longer leaves the CALL unanswered because the CALLERROR
   could not be encoded; an empty object is sent.
