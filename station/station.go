@@ -20,6 +20,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
+	"github.com/seanlee0923/ocpp/internal/rpcerror"
 	"github.com/seanlee0923/ocpp/protocol"
 )
 
@@ -243,8 +244,14 @@ type Config struct {
 	// observed before its response). It therefore adds to response times, and
 	// anything slow, such as a database write, should be handed to another
 	// goroutine. It may be called concurrently and must not use Call.
-	OnFrame           func(*Station, protocol.Frame)
-	UniqueIDGenerator func() string // default uuid.NewString
+	OnFrame func(*Station, protocol.Frame)
+	// IgnoreInvalidMessages keeps the connection open when a message is not
+	// valid OCPP-J (broken JSON, invalid UTF-8, wrong shape), dropping just
+	// that message. OCPP 2.x peers are told with an RpcFrameworkError
+	// CALLERROR when the message could have been a CALL. By default such a
+	// message closes the connection. Use OnFrame to see what was received.
+	IgnoreInvalidMessages bool
+	UniqueIDGenerator     func() string // default uuid.NewString
 }
 
 func (config Config) validate() error {
@@ -1000,6 +1007,12 @@ func (s *Station) readLoop(conn *stationConn) error {
 						ID: unsupported.ID, Code: "MessageTypeNotSupported",
 						Description: "message type is not supported", Details: json.RawMessage(`{}`),
 					})
+				}
+				continue
+			}
+			if s.config.IgnoreInvalidMessages {
+				if reply, ok := rpcerror.ForInvalidMessage(s.config.Version, data); ok {
+					_ = conn.send(conn.ctx, reply)
 				}
 				continue
 			}

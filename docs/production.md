@@ -55,6 +55,13 @@ server, err := csms.New(csms.Config{
 
 `station.Config.OnFrame`도 같다.
 
+## 깨진 메시지
+
+유효한 OCPP-J가 아닌 메시지(깨진 JSON, 잘못된 UTF-8, 배열 형태 오류)를 받으면 기본적으로
+연결을 닫는다. 그런 메시지를 가끔 보내는 충전기가 있으면 `Config.IgnoreInvalidMessages`를
+켠다. 해당 메시지만 버리고 연결을 유지하며, OCPP 2.x에서는 CALL이었을 수 있는 경우
+`RpcFrameworkError` CALLERROR로 알린다. 무엇을 받았는지는 `OnFrame`으로 확인한다.
+
 ## Proxy와 TLS
 
 TLS를 reverse proxy에서 종료한다면 현재 core는 proxy header를 인증된 client certificate로

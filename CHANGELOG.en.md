@@ -11,6 +11,10 @@ the same major version.
 
 ### Added
 
+- Added `csms.Config.IgnoreInvalidMessages` and
+  `station.Config.IgnoreInvalidMessages`, which drop a message that is not valid
+  OCPP-J and keep the connection open.
+  ([#15](https://github.com/seanlee0923/ocpp/issues/15))
 - Added `csms.Config.OnFrame`, `station.Config.OnFrame`, and `protocol.Frame`,
   which observe the raw content of every message sent and received, including
   inbound ones that fail to parse. ([#12](https://github.com/seanlee0923/ocpp/issues/12))

@@ -14,6 +14,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
+	"github.com/seanlee0923/ocpp/internal/rpcerror"
 	"github.com/seanlee0923/ocpp/protocol"
 )
 
@@ -126,10 +127,16 @@ type Config struct {
 	// observed before its response). It therefore adds to response times, and
 	// anything slow, such as a database write, should be handed to another
 	// goroutine. It may be called concurrently and must not use Call.
-	OnFrame  func(*Session, protocol.Frame)
-	Logger   Logger
-	Metrics  Metrics
-	Security SecurityConfig
+	OnFrame func(*Session, protocol.Frame)
+	// IgnoreInvalidMessages keeps the connection open when a message is not
+	// valid OCPP-J (broken JSON, invalid UTF-8, wrong shape), dropping just
+	// that message. OCPP 2.x peers are told with an RpcFrameworkError
+	// CALLERROR when the message could have been a CALL. By default such a
+	// message closes the connection. Use OnFrame to see what was received.
+	IgnoreInvalidMessages bool
+	Logger                Logger
+	Metrics               Metrics
+	Security              SecurityConfig
 }
 
 type Server struct {
@@ -738,6 +745,10 @@ func (s *Server) readLoop(session *Session) error {
 				s.ignoreMessage(session, unsupported)
 				continue
 			}
+			if s.config.IgnoreInvalidMessages {
+				s.ignoreInvalidMessage(session, data)
+				continue
+			}
 			return err
 		}
 		switch value := message.(type) {
@@ -787,6 +798,16 @@ func (s *Server) ignoreMessage(session *Session, unsupported *protocol.Unsupport
 		ID: unsupported.ID, Code: string(MessageTypeNotSupported),
 		Description: "message type is not supported", Details: json.RawMessage(`{}`),
 	})
+}
+
+// ignoreInvalidMessage drops a message that is not valid OCPP-J.
+func (s *Server) ignoreInvalidMessage(session *Session, data []byte) {
+	record := sessionLogRecord(session, LogWarn, LogMessageIgnored)
+	record.Reason = "invalid_message"
+	s.log(session.Context(), record)
+	if reply, ok := rpcerror.ForInvalidMessage(session.version, data); ok {
+		_ = session.send(session.Context(), reply)
+	}
 }
 
 // receiveCallResultError reports a CALLRESULTERROR to the application. It

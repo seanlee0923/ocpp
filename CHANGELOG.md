@@ -11,6 +11,9 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ### Added
 
+- `csms.Config.IgnoreInvalidMessages`, `station.Config.IgnoreInvalidMessages` 추가 —
+  유효한 OCPP-J가 아닌 메시지를 받아도 그 메시지만 버리고 연결을 유지한다.
+  ([#15](https://github.com/seanlee0923/ocpp/issues/15))
 - `csms.Config.OnFrame`, `station.Config.OnFrame`, `protocol.Frame` 추가 — 송수신하는
   모든 메시지의 원문을 관찰한다. 파싱에 실패한 수신 메시지도 포함된다.
   ([#12](https://github.com/seanlee0923/ocpp/issues/12))

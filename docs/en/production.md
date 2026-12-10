@@ -61,6 +61,15 @@ server, err := csms.New(csms.Config{
 
 `station.Config.OnFrame` works the same way.
 
+## Malformed messages
+
+A message that is not valid OCPP-J (broken JSON, invalid UTF-8, wrong array
+shape) closes the connection by default. If you have a charger that sends one
+now and then, set `Config.IgnoreInvalidMessages`: only that message is dropped
+and the connection stays open, and on OCPP 2.x it is reported with an
+`RpcFrameworkError` CALLERROR when it could have been a CALL. Use `OnFrame` to
+see what was received.
+
 ## Proxy and TLS
 
 If TLS is terminated at a reverse proxy, the current core does not
