@@ -9,6 +9,21 @@ the same major version.
 
 ## [Unreleased]
 
+### Added
+
+- A `station.Station` can `Run` again after `Stop`; its handlers are kept.
+- Added `station.Station.Reconnect`, `SetURL`, `SetBasicAuth`, `SetTLSConfig`,
+  and `SetKeepalive`, which change the server URL, password, TLS and keepalive
+  without building a new station.
+- Added `station.ErrAlreadyRunning` and `station.ErrReconnectRequested`.
+  ([#17](https://github.com/seanlee0923/ocpp/issues/17))
+
+### Fixed
+
+- Without a `ReconnectPolicy`, `Run` returned a socket error instead of
+  `ErrStopped` or the context error when `Stop` or cancellation came during a
+  dial.
+
 ## [0.5.1] - 2026-12-10
 
 ### Fixed

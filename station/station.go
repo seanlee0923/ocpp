@@ -57,6 +57,8 @@ var (
 	ErrPongTimeout                = errors.New("station: WebSocket pong timeout")
 	ErrHandlerAlreadyRegistered   = errors.New("station: handler already registered for this action")
 	ErrInvalidHandlerRegistration = errors.New("station: invalid handler registration")
+	ErrAlreadyRunning             = errors.New("station: Run is already in progress")
+	ErrReconnectRequested         = errors.New("station: reconnect requested")
 )
 
 // ConnectionState is the current state of a Station's connection to its
@@ -401,6 +403,8 @@ type stationConn struct {
 	closed       chan struct{}
 	closeOnce    sync.Once
 	handlerWG    sync.WaitGroup
+	inFlight     atomic.Int32 // handlers admitted and not yet finished
+	pingInterval time.Duration
 	// lastHandler is closed when the most recently admitted handler finishes.
 	// Only the read loop touches it.
 	lastHandler chan struct{}
@@ -685,14 +689,16 @@ func ctxWriteError(ctx context.Context, deadlineFromCtx bool, err error) error {
 // Station is a long-lived, reconnecting OCPP-J Charging Station client.
 // Construct with New, then drive its connect/reconnect loop with Run
 // (typically in its own goroutine). Handlers registered via Handle survive
-// reconnects; pending outbound Calls do not.
+// reconnects and restarts; pending outbound Calls do not. The URL,
+// credentials, TLS configuration and keepalive can be changed with the Set
+// methods; everything else in Config is fixed.
 type Station struct {
 	config       Config
 	uniqueIDGen  func() string
 	writeTimeout time.Duration
-	pingInterval time.Duration
-	pongTimeout  time.Duration
 	readLimit    int64
+	settingsMu   sync.Mutex
+	settings     dialSettings
 	handlersMu   sync.RWMutex
 	handlers     map[string]func(context.Context, json.RawMessage) (json.RawMessage, error)
 	handlerSlots chan struct{}
@@ -700,8 +706,14 @@ type Station struct {
 	connMu       sync.RWMutex
 	conn         *stationConn
 	state        atomic.Uint32
-	stopCh       chan struct{}
-	stopOnce     sync.Once
+
+	runMu   sync.Mutex
+	stopCh  chan struct{} // closed by Stop; replaced for each new Run
+	runDone chan struct{} // nil unless Run is in progress
+	hasRun  bool
+
+	reconnectRequests atomic.Uint64
+	wake              chan struct{} // ends a retry delay early
 }
 
 // New validates config and returns an unconnected Station. Call Run to
@@ -748,13 +760,16 @@ func New(config Config) (*Station, error) {
 		config:       config,
 		uniqueIDGen:  generator,
 		writeTimeout: writeTimeout,
-		pingInterval: config.PingInterval,
-		pongTimeout:  config.PongTimeout,
 		readLimit:    readLimit,
+		settings: dialSettings{
+			url: config.URL, basicAuth: config.BasicAuth, tlsConfig: config.TLSConfig,
+			pingInterval: config.PingInterval, pongTimeout: config.PongTimeout,
+		},
 		handlers:     make(map[string]func(context.Context, json.RawMessage) (json.RawMessage, error)),
 		handlerSlots: make(chan struct{}, maxConcurrentHandlers),
 		pendingSlots: make(chan struct{}, maxQueuedHandlers),
 		stopCh:       make(chan struct{}),
+		wake:         make(chan struct{}, 1),
 	}, nil
 }
 
@@ -763,15 +778,6 @@ func (s *Station) Version() protocol.Version { return s.config.Version }
 func (s *Station) State() ConnectionState    { return ConnectionState(s.state.Load()) }
 
 func (s *Station) setState(state ConnectionState) { s.state.Store(uint32(state)) }
-
-// Stop ends Run's connect/reconnect loop and closes the current connection,
-// if any. Safe to call more than once, including before Run.
-func (s *Station) Stop() {
-	s.stopOnce.Do(func() { close(s.stopCh) })
-	if conn, err := s.currentConn(); err == nil {
-		conn.close(ErrStopped)
-	}
-}
 
 func (s *Station) currentConn() (*stationConn, error) {
 	s.connMu.RLock()
@@ -815,13 +821,28 @@ func (s *Station) callOnDisconnect(cause error) {
 
 // Run dials and, if config.ReconnectPolicy is set, keeps reconnecting with
 // backoff until ctx is canceled or Stop is called. It blocks; run it in its
-// own goroutine, one per Station. Returns ctx.Err(), ErrStopped, or the
-// terminal dial/connection error (only when ReconnectPolicy is nil).
+// own goroutine, one at a time per Station. Returns ctx.Err(), ErrStopped,
+// ErrAlreadyRunning, or the terminal dial/connection error (only when
+// ReconnectPolicy is nil).
 func (s *Station) Run(ctx context.Context) error {
+	stop, end, err := s.beginRun(ctx)
+	if err != nil {
+		return err
+	}
+	defer end()
 	for attempt := 0; ; {
-		if stopped, err := s.stoppedOrDone(ctx); stopped {
+		if stopped, err := stoppedOrDone(ctx, stop); stopped {
 			return err
 		}
+
+		select {
+		case <-s.wake:
+		default:
+		}
+		// A Reconnect after this point wants a connection newer than the one
+		// about to be made.
+		requests := s.reconnectRequests.Load()
+		reconnectRequested := func() bool { return s.reconnectRequests.Load() != requests }
 
 		// attemptErr ends up holding whichever error this attempt
 		// terminated with — the dial error if dial itself failed, or the
@@ -829,19 +850,25 @@ func (s *Station) Run(ctx context.Context) error {
 		// dropped — so the shared "reconnect or return" logic below only
 		// needs to look at one variable regardless of which happened.
 		s.setState(Connecting)
-		conn, attemptErr := s.dial(ctx)
+		conn, attemptErr := s.dial(ctx, stop)
 		if attemptErr == nil {
 			attempt = 0
 			s.setConn(conn)
 			s.setState(Connected)
+			if reconnectRequested() {
+				go retire(conn)
+			}
 			// Start the read loop before OnConnect. A connection hook commonly
 			// sends BootNotification synchronously; its CALLRESULT can only be
 			// resolved while the read loop is running.
 			connectionResult := make(chan error, 1)
-			go func() { connectionResult <- s.runConnection(ctx, conn) }()
+			go func() { connectionResult <- s.runConnection(ctx, stop, conn) }()
 			s.callOnConnect()
 
 			attemptErr = <-connectionResult
+			if reconnectRequested() {
+				attemptErr = ErrReconnectRequested
+			}
 			conn.close(attemptErr)
 			graceCtx, graceCancel := context.WithTimeout(context.Background(), disconnectHandlerGrace)
 			_ = conn.waitHandlers(graceCtx)
@@ -849,47 +876,56 @@ func (s *Station) Run(ctx context.Context) error {
 			s.setConn(nil)
 			s.setState(Disconnected)
 			s.callOnDisconnect(attemptErr)
-
-			if stopped, err := s.stoppedOrDone(ctx); stopped {
-				return err
-			}
 		} else {
 			s.setState(Disconnected)
 		}
-
-		if s.config.ReconnectPolicy == nil {
-			return attemptErr
-		}
-		if err := s.wait(ctx, s.config.ReconnectPolicy.delay(attempt)); err != nil {
+		// Also after a failed dial: Stop or ctx interrupting it surfaces as a
+		// network error, which is not what ended Run.
+		if stopped, err := stoppedOrDone(ctx, stop); stopped {
 			return err
 		}
-		attempt++
+
+		if !reconnectRequested() {
+			if s.config.ReconnectPolicy == nil {
+				return attemptErr
+			}
+			if err := s.wait(ctx, stop, s.config.ReconnectPolicy.delay(attempt)); err != nil {
+				return err
+			}
+		}
+		if reconnectRequested() {
+			attempt = 0
+		} else {
+			attempt++
+		}
 	}
 }
 
-func (s *Station) stoppedOrDone(ctx context.Context) (bool, error) {
+func stoppedOrDone(ctx context.Context, stop <-chan struct{}) (bool, error) {
 	select {
 	case <-ctx.Done():
 		return true, ctx.Err()
-	case <-s.stopCh:
+	case <-stop:
 		return true, ErrStopped
 	default:
 		return false, nil
 	}
 }
 
-// wait blocks for delay, or returns early with the reason if ctx is
-// canceled or Stop is called first. A nil return means delay elapsed
-// normally and the caller should proceed with another attempt.
-func (s *Station) wait(ctx context.Context, delay time.Duration) error {
+// wait blocks for delay or until Reconnect is called, or returns early with
+// the reason if ctx is canceled or Stop is called first. A nil return means
+// the caller should proceed with another attempt.
+func (s *Station) wait(ctx context.Context, stop <-chan struct{}, delay time.Duration) error {
 	timer := time.NewTimer(delay)
 	defer timer.Stop()
 	select {
 	case <-timer.C:
 		return nil
+	case <-s.wake:
+		return nil
 	case <-ctx.Done():
 		return ctx.Err()
-	case <-s.stopCh:
+	case <-stop:
 		return ErrStopped
 	}
 }
@@ -900,9 +936,10 @@ func (s *Station) wait(ctx context.Context, delay time.Duration) error {
 // plain context.WithCancel has no effect on an already-blocked handshake
 // read. So dial captures the raw net.Conn as soon as the TCP connection is
 // established (via Dialer.NetDialContext) and force-closes it directly if
-// ctx/stopCh fires first, the same "close to unblock a blocked read"
+// ctx/stop fires first, the same "close to unblock a blocked read"
 // technique runConnection's watcher goroutine uses post-connection.
-func (s *Station) dial(ctx context.Context) (*stationConn, error) {
+func (s *Station) dial(ctx context.Context, stop <-chan struct{}) (*stationConn, error) {
+	settings := s.currentSettings()
 	var mu sync.Mutex
 	var rawConn net.Conn
 	done := make(chan struct{})
@@ -910,7 +947,7 @@ func (s *Station) dial(ctx context.Context) (*stationConn, error) {
 	go func() {
 		select {
 		case <-ctx.Done():
-		case <-s.stopCh:
+		case <-stop:
 		case <-done:
 			return
 		}
@@ -924,7 +961,7 @@ func (s *Station) dial(ctx context.Context) (*stationConn, error) {
 	dialer := websocket.Dialer{
 		Subprotocols:     []string{string(s.config.Version)},
 		HandshakeTimeout: s.config.HandshakeTimeout,
-		TLSClientConfig:  s.config.TLSConfig,
+		TLSClientConfig:  settings.tlsConfig,
 		NetDialContext: func(dialCtx context.Context, network, addr string) (net.Conn, error) {
 			conn, err := (&net.Dialer{}).DialContext(dialCtx, network, addr)
 			if err != nil {
@@ -937,17 +974,18 @@ func (s *Station) dial(ctx context.Context) (*stationConn, error) {
 		},
 	}
 	header := http.Header{}
-	if s.config.BasicAuth != nil {
+	if settings.basicAuth != nil {
 		request := &http.Request{Header: header}
-		request.SetBasicAuth(s.config.BasicAuth.Username, s.config.BasicAuth.Password)
+		request.SetBasicAuth(settings.basicAuth.Username, settings.basicAuth.Password)
 	}
-	target := strings.TrimSuffix(s.config.URL, "/") + "/" + url.PathEscape(s.config.Identity)
+	target := strings.TrimSuffix(settings.url, "/") + "/" + url.PathEscape(s.config.Identity)
 	conn, _, err := dialer.DialContext(ctx, target, header)
 	if err != nil {
 		return nil, err
 	}
 	conn.SetReadLimit(s.readLimit)
-	connection := newStationConn(ctx, conn, s.writeTimeout, s.pongTimeout)
+	connection := newStationConn(ctx, conn, s.writeTimeout, settings.pongTimeout)
+	connection.pingInterval = settings.pingInterval
 	if onFrame := s.config.OnFrame; onFrame != nil {
 		connection.onFrame = func(frame protocol.Frame) {
 			defer func() { _ = recover() }()
@@ -963,15 +1001,15 @@ func (s *Station) dial(ctx context.Context) (*stationConn, error) {
 // runConnection runs the read loop until it exits on its own (connection
 // error) or ctx/Stop fires, in which case it forces conn closed so the
 // blocking ReadMessage call in readLoop unblocks. Returns the read loop's
-// error; callers should still check ctx/stopCh afterward, since a forced
+// error; callers should still check ctx/stop afterward, since a forced
 // close surfaces as a generic network error here, not ctx.Err().
-func (s *Station) runConnection(ctx context.Context, conn *stationConn) (err error) {
+func (s *Station) runConnection(ctx context.Context, stop <-chan struct{}, conn *stationConn) (err error) {
 	done := make(chan struct{})
 	go func() {
 		select {
 		case <-ctx.Done():
 			conn.close(ctx.Err())
-		case <-s.stopCh:
+		case <-stop:
 			conn.close(ErrStopped)
 		case <-done:
 		}
@@ -979,7 +1017,7 @@ func (s *Station) runConnection(ctx context.Context, conn *stationConn) (err err
 	defer close(done)
 	// Tied to this connection, not to the Station: pingLoop exits when the
 	// connection closes, and the next reconnect starts a fresh one.
-	go conn.pingLoop(s.pingInterval)
+	go conn.pingLoop(conn.pingInterval)
 	// Run is typically launched by the caller as `go st.Run(ctx)`, with no
 	// recover of its own anywhere up that goroutine's stack — an
 	// unrecovered panic in readLoop (ReadMessage, Decode, ...) would crash
@@ -1066,8 +1104,10 @@ func (s *Station) dispatchCallResultError(conn *stationConn, message protocol.Ca
 	}
 	previous, finished := s.nextInOrder(conn)
 	conn.handlerWG.Add(1)
+	conn.inFlight.Add(1)
 	go func() {
 		defer conn.handlerWG.Done()
+		defer conn.inFlight.Add(-1)
 		defer func() { <-s.pendingSlots }()
 		defer endTurn(finished)
 		waitTurn(previous)
@@ -1156,8 +1196,10 @@ func (s *Station) dispatch(conn *stationConn, call protocol.Call) {
 	}
 	previous, finished := s.nextInOrder(conn)
 	conn.handlerWG.Add(1)
+	conn.inFlight.Add(1)
 	go func() {
 		defer conn.handlerWG.Done()
+		defer conn.inFlight.Add(-1)
 		defer func() { <-s.pendingSlots }()
 		defer endTurn(finished)
 		waitTurn(previous)

@@ -745,6 +745,24 @@ on a connection that drops fails immediately (no offline queueing). Basic
 Auth/TLS (including mTLS) are configured via `Config.BasicAuth`/
 `Config.TLSConfig`.
 
+### Restarting and changing settings
+
+`Run` can be called again after `Stop`, and registered handlers are kept. The
+server URL, password, TLS configuration and keepalive can be changed; changes
+apply from the next connection. Call `Reconnect` to apply them now.
+
+```go
+st.SetBasicAuth(&station.BasicCredentials{Username: "STATION-01", Password: newPassword})
+st.Reconnect()
+```
+
+`SetURL`, `SetTLSConfig`, and `SetKeepalive` work the same way. `Reconnect`
+sends the responses of CALLs being handled before disconnecting, so it can be
+called from the handler of the CSMS's `ChangeConfiguration` that carries a new
+password. The OCPP version and identity cannot be changed. To renew only a
+client certificate, use `tls.Config.GetClientCertificate`, which is read on
+every connection.
+
 ### Keepalive
 
 `Config.PingInterval` makes the station originate WebSocket pings.

@@ -9,6 +9,19 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ## [Unreleased]
 
+### Added
+
+- `station.Station`을 `Stop` 뒤에 다시 `Run`할 수 있다. 등록한 핸들러는 유지된다.
+- `station.Station.Reconnect`, `SetURL`, `SetBasicAuth`, `SetTLSConfig`, `SetKeepalive` 추가 —
+  객체를 새로 만들지 않고 서버 주소, 비밀번호, TLS, keepalive를 바꾼다.
+- `station.ErrAlreadyRunning`, `station.ErrReconnectRequested` 추가.
+  ([#17](https://github.com/seanlee0923/ocpp/issues/17))
+
+### Fixed
+
+- 접속 중에 `Stop`이나 context 취소가 일어나면 `ReconnectPolicy`가 없을 때 `Run`이
+  `ErrStopped`나 context 에러 대신 소켓 에러를 반환하던 문제 수정.
+
 ## [0.5.1] - 2026-12-10
 
 ### Fixed

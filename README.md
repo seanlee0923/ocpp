@@ -690,6 +690,22 @@ confirmation, err := station.Call[v16.BootNotificationRequest, v16.BootNotificat
 pending Call은 즉시 실패 처리되며(오프라인 큐잉 없음), Basic Auth/TLS(mTLS 포함)는
 `Config.BasicAuth`/`Config.TLSConfig`로 설정합니다.
 
+### 다시 시작하고 설정 바꾸기
+
+`Stop` 뒤에 `Run`을 다시 호출할 수 있고, 등록한 핸들러는 유지됩니다. 서버 주소, 비밀번호,
+TLS 설정, keepalive는 바꿀 수 있으며 다음 연결부터 적용됩니다. 바로 적용하려면
+`Reconnect`를 호출합니다.
+
+```go
+st.SetBasicAuth(&station.BasicCredentials{Username: "STATION-01", Password: newPassword})
+st.Reconnect()
+```
+
+`SetURL`, `SetTLSConfig`, `SetKeepalive`도 같은 방식입니다. `Reconnect`는 처리 중인 CALL의
+응답을 보낸 뒤 끊으므로, CSMS의 `ChangeConfiguration`(비밀번호 변경)을 받은 핸들러 안에서
+호출해도 됩니다. OCPP 버전과 identity는 바꿀 수 없습니다. 클라이언트 인증서만 갱신한다면
+`tls.Config.GetClientCertificate`를 쓰면 접속할 때마다 새 인증서를 읽습니다.
+
 ### 연결 유지 (keepalive)
 
 `Config.PingInterval`은 station이 직접 WebSocket ping을 보내게 하고,
