@@ -414,6 +414,11 @@ func (s *Session) startHandler(run func(context.Context)) error {
 			return
 		}
 		defer func() { <-s.handlerSlots }()
+		// A slot can free up and the session end at the same moment, in which
+		// case select picks either. A closed session's messages are dropped.
+		if s.ctx.Err() != nil {
+			return
+		}
 		// A per-call bound, not just s.ctx directly: s.ctx is only
 		// canceled when the whole session ends, so without this a
 		// handler that never returns permanently occupies its

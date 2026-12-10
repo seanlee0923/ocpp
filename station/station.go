@@ -1071,6 +1071,13 @@ func (s *Station) dispatchCallResultError(conn *stationConn, message protocol.Ca
 		case <-conn.closed:
 			return
 		}
+		// A slot can free up and the connection end at the same moment, in
+		// which case select picks either. A closed connection's messages are
+		// dropped.
+		if conn.ctx.Err() != nil {
+			<-s.handlerSlots
+			return
+		}
 		defer func() {
 			_ = recover()
 			<-s.handlerSlots
@@ -1152,6 +1159,13 @@ func (s *Station) dispatch(conn *stationConn, call protocol.Call) {
 		select {
 		case s.handlerSlots <- struct{}{}:
 		case <-conn.closed:
+			return
+		}
+		// A slot can free up and the connection end at the same moment, in
+		// which case select picks either. A closed connection's messages are
+		// dropped.
+		if conn.ctx.Err() != nil {
+			<-s.handlerSlots
 			return
 		}
 		// A per-call bound, not just conn.ctx directly: conn.ctx only ends

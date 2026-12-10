@@ -15,6 +15,9 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
   지난 경우에는 이제 쓰지 않고 `context.DeadlineExceeded`를 반환하며, 쓰기가 실제로
   실패하면 연결을 닫아 재접속하게 한다.
   ([#18](https://github.com/seanlee0923/ocpp/issues/18))
+- 연결이 끊긴 뒤에도 슬롯을 기다리던 inbound 메시지의 handler가 실행될 수 있던 문제
+  수정(`csms`, `station`). `MaxConcurrentHandlers: 1`에서 0.5.0부터 자주 발생했다.
+  ([#19](https://github.com/seanlee0923/ocpp/issues/19))
 ## [0.5.0] - 2026-12-10
 
 ### Added

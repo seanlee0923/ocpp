@@ -16,6 +16,10 @@ the same major version.
   written and `context.DeadlineExceeded` is returned; if a write does fail, the
   connection is closed so it can be re-established.
   ([#18](https://github.com/seanlee0923/ocpp/issues/18))
+- A handler for a message still waiting for a slot could run after the
+  connection had closed (`csms`, `station`). Since 0.5.0 this happened often
+  with `MaxConcurrentHandlers: 1`.
+  ([#19](https://github.com/seanlee0923/ocpp/issues/19))
 ## [0.5.0] - 2026-12-10
 
 ### Added
