@@ -39,7 +39,12 @@ type TransactionEventHandler func(context.Context, *csms.Session, v201.Transacti
 type MeterValuesHandler func(context.Context, *csms.Session, v201.MeterValuesRequest) (v201.MeterValuesConfirmation, error)
 type NotifyReportHandler func(context.Context, *csms.Session, v201.NotifyReportRequest) (v201.NotifyReportConfirmation, error)
 
-type sessionState struct{ registration atomic.Uint32 }
+type sessionState struct {
+	registration atomic.Uint32
+	// restoreMu makes simultaneous messages wait for one restorer call.
+	restoreMu sync.Mutex
+	restored  bool // guarded by restoreMu
+}
 
 type Profile struct {
 	router   *csms.Router
@@ -60,7 +65,7 @@ type Profile struct {
 //
 // restore is called at most once per session, unless it returns an error, in
 // which case the message is refused and the next one asks again. It may be
-// called concurrently.
+// called concurrently for different sessions.
 func (profile *Profile) SetRegistrationRestorer(restore RegistrationRestorer) {
 	if restore == nil {
 		profile.restorer.Store(nil)
@@ -173,20 +178,22 @@ func blocked(state RegistrationState) bool {
 // registration returns session's state, asking the restorer the first time if
 // the session has not booted.
 func (profile *Profile) registration(ctx context.Context, session *csms.Session) (RegistrationState, error) {
-	if value, ok := profile.states.Load(session); ok {
-		return RegistrationState(value.(*sessionState).registration.Load()), nil
-	}
 	restore := profile.restorer.Load()
 	if restore == nil {
-		return RegistrationUnknown, nil
-	}
-	restored, err := (*restore)(ctx, session)
-	if err != nil {
-		return RegistrationUnknown, err
+		return profile.State(session), nil
 	}
 	state := profile.stateFor(session)
-	// A BootNotification handled meanwhile is newer than what was restored.
-	state.registration.CompareAndSwap(uint32(RegistrationUnknown), uint32(restored))
+	state.restoreMu.Lock()
+	defer state.restoreMu.Unlock()
+	if !state.restored && state.registration.Load() == uint32(RegistrationUnknown) {
+		restored, err := (*restore)(ctx, session)
+		if err != nil {
+			return RegistrationUnknown, err
+		}
+		// A BootNotification handled meanwhile is newer than what was restored.
+		state.registration.CompareAndSwap(uint32(RegistrationUnknown), uint32(restored))
+		state.restored = true
+	}
 	return RegistrationState(state.registration.Load()), nil
 }
 

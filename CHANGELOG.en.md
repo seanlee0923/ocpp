@@ -25,6 +25,9 @@ the same major version.
   ([#20](https://github.com/seanlee0923/ocpp/issues/20))
 - `SessionInfo.LastPongAt` was not updated when `PongTimeout` was disabled.
   ([#21](https://github.com/seanlee0923/ocpp/issues/21))
+- The registration restorer could be called several times for one session when
+  messages arrived together.
+  ([#22](https://github.com/seanlee0923/ocpp/issues/22))
 ## [0.5.0] - 2026-12-10
 
 ### Added

@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/gorilla/websocket"
 	"github.com/seanlee0923/ocpp/csms"
@@ -113,5 +114,26 @@ func TestRegistrationRestorerErrorRefusesAndRetries(t *testing.T) {
 	}
 	if response := heartbeat(t, conn); response.Type() != protocol.CallResultType {
 		t.Fatalf("Heartbeat after recovery = %#v", response)
+	}
+}
+
+func TestRegistrationRestorerIsCalledOnceForSimultaneousMessages(t *testing.T) {
+	profile, conn, _ := startProfileServer(t, v16.BootNotificationConfirmationStatusAccepted)
+	var calls atomic.Int32
+	profile.SetRegistrationRestorer(func(context.Context, *csms.Session) (RegistrationState, error) {
+		calls.Add(1)
+		time.Sleep(50 * time.Millisecond)
+		return RegistrationAccepted, nil
+	})
+	for range 5 {
+		sendCall(t, conn, "heartbeat", v16.HeartbeatRequest{})
+	}
+	for range 5 {
+		if response := readMessage(t, conn); response.Type() != protocol.CallResultType {
+			t.Fatalf("Heartbeat = %#v", response)
+		}
+	}
+	if calls.Load() != 1 {
+		t.Fatalf("restorer calls = %d, want 1", calls.Load())
 	}
 }
