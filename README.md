@@ -224,8 +224,10 @@ Request와 Confirmation의 버전, Action, 방향이 다르면 등록 단계에�
 - payload 문법 오류: OCPP 1.6 `FormationViolation`, OCPP 2.0.1/2.1
   `FormatViolation`
 
-잘못된 confirmation은 `InternalError`로 변환됩니다. OCPP 2.0.1/2.1에서 지원하지 않는
-MessageType은 `MessageTypeNotSupported` CALLERROR로 응답합니다.
+잘못된 confirmation은 `InternalError`로 변환됩니다. 알 수 없는 MessageType은 OCPP-J
+규정대로 무시하며 연결을 유지합니다. OCPP 2.0.1/2.1에서는 `MessageTypeNotSupported`
+CALLERROR로도 알립니다. OCPP 2.1의 `CALLRESULTERROR`는 `Config.OnCallResultError`로
+전달됩니다.
 
 ## OCPP 1.6 Core Profile
 

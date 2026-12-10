@@ -13,6 +13,11 @@ the same major version.
 
 - Added `SetRegistrationRestorer` to each profile, so an application can supply
   the registration state of a session that has not sent a BootNotification.
+- Added OCPP 2.1 `CALLRESULTERROR` (message type 5): `protocol.CallResultError`,
+  `csms.Config.OnCallResultError`, and `station.Config.OnCallResultError`.
+  Until now it was answered with `MessageTypeNotSupported`.
+- Added `protocol.DecodeVersion`, which reports a message type the negotiated
+  version does not define as an `*UnsupportedMessageTypeError`.
 
 ### Fixed
 
@@ -25,6 +30,9 @@ the same major version.
   messages or pings but no pongs. As in `station`, any inbound frame now resets
   `PongTimeout`.
   ([#4](https://github.com/seanlee0923/ocpp/issues/4))
+- An unknown message type no longer disconnects an OCPP 1.6 connection; it is
+  ignored, as OCPP-J requires. The same applies to a SEND received on 1.6.
+  ([#5](https://github.com/seanlee0923/ocpp/issues/5))
 
 ### Changed
 

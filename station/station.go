@@ -170,9 +170,14 @@ type Config struct {
 	// CSMS that would otherwise send nothing for long stretches; when both
 	// are set, PongTimeout must be greater than PingInterval so at least
 	// one ping can be answered before the deadline expires.
-	PongTimeout       time.Duration
-	OnConnect         func(*Station)
-	OnDisconnect      func(*Station, error)
+	PongTimeout  time.Duration
+	OnConnect    func(*Station)
+	OnDisconnect func(*Station, error)
+	// OnCallResultError is called when an OCPP 2.1 CSMS reports with a
+	// CALLRESULTERROR that it could not process a CALLRESULT this Station
+	// sent. The message's ID is that of the original CALL. It runs like a
+	// handler: concurrently with the read loop, within MaxConcurrentHandlers.
+	OnCallResultError func(*Station, protocol.CallResultError)
 	UniqueIDGenerator func() string // default uuid.NewString
 }
 
@@ -880,31 +885,24 @@ func (s *Station) readLoop(conn *stationConn) error {
 		if messageType != websocket.TextMessage {
 			return fmt.Errorf("OCPP only accepts WebSocket text messages")
 		}
-		message, err := protocol.Decode(data)
+		message, err := protocol.DecodeVersion(s.config.Version, data)
 		if err != nil {
-			// A well-formed envelope naming an unsupported message type ID
-			// is the one Decode failure that isn't a fatal framing error:
-			// the ID survived parsing, so the station can name it in a
-			// proper CALLERROR and keep the connection open, mirroring
-			// csms.Server's own read loop. Like csms, this is only valid
-			// from OCPP 2.0.1 onward — 1.6 has no MessageTypeNotSupported
-			// CALLERROR code to send.
+			// OCPP-J requires ignoring a message type the receiver does not
+			// know, mirroring csms.Server. OCPP 2.x can also say so with a
+			// CALLERROR; 1.6 has no error code for it.
 			var unsupported *protocol.UnsupportedMessageTypeError
-			if s.config.Version != protocol.OCPP16 && errors.As(err, &unsupported) {
-				_ = conn.send(conn.ctx, protocol.CallError{
-					ID: unsupported.ID, Code: "MessageTypeNotSupported",
-					Description: "message type is not supported", Details: json.RawMessage(`{}`),
-				})
+			if errors.As(err, &unsupported) {
+				if s.config.Version != protocol.OCPP16 {
+					_ = conn.send(conn.ctx, protocol.CallError{
+						ID: unsupported.ID, Code: "MessageTypeNotSupported",
+						Description: "message type is not supported", Details: json.RawMessage(`{}`),
+					})
+				}
 				continue
 			}
 			// Anything else (malformed JSON, wrong array shape, invalid
-			// UTF-8, ...) is a genuinely unrecoverable framing failure, not
-			// a message the station simply disagrees with — matching
-			// csms.Server's own read loop, which always closes the
-			// connection for this case too, independent of OCPP version.
-			// Silently ignoring it instead would leave the CSMS waiting on
-			// a response that's never coming, with no signal anything went
-			// wrong.
+			// UTF-8, ...) is a framing failure that closes the connection,
+			// matching csms.Server's read loop.
 			return err
 		}
 		switch value := message.(type) {
@@ -912,8 +910,39 @@ func (s *Station) readLoop(conn *stationConn) error {
 			conn.resolve(message)
 		case protocol.Call:
 			s.dispatch(conn, value)
+		case protocol.CallResultError:
+			s.dispatchCallResultError(conn, value)
 		}
 	}
+}
+
+// dispatchCallResultError runs Config.OnCallResultError off the read loop, so
+// the callback may itself use Call. It is dropped if the handler queue is
+// full.
+func (s *Station) dispatchCallResultError(conn *stationConn, message protocol.CallResultError) {
+	if s.config.OnCallResultError == nil {
+		return
+	}
+	select {
+	case s.pendingSlots <- struct{}{}:
+	default:
+		return
+	}
+	conn.handlerWG.Add(1)
+	go func() {
+		defer conn.handlerWG.Done()
+		defer func() { <-s.pendingSlots }()
+		select {
+		case s.handlerSlots <- struct{}{}:
+		case <-conn.closed:
+			return
+		}
+		defer func() {
+			_ = recover()
+			<-s.handlerSlots
+		}()
+		s.config.OnCallResultError(s, message)
+	}()
 }
 
 // dispatch admits and runs a registered handler for an inbound CALL. Like

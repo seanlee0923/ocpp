@@ -1,6 +1,8 @@
 package csms
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 	"net/http/httptest"
 	"strings"
@@ -69,5 +71,79 @@ func TestAnyInboundFrameKeepsSessionAlive(t *testing.T) {
 				t.Fatal("server did not answer the station's ping")
 			}
 		})
+	}
+}
+
+func TestUnknownMessageTypeIsIgnoredUnder16(t *testing.T) {
+	conn := interopDial(t, Config{}, protocol.OCPP16)
+	for _, frame := range []string{
+		`[9,"future-1",{}]`,
+		`[6,"send-1","NotifyPeriodicEventStream",{}]`,
+		`[5,"result-1","GenericError","",{}]`,
+		`[2,"call-1","Unregistered",{}]`,
+	} {
+		if err := conn.WriteMessage(websocket.TextMessage, []byte(frame)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	_, data, err := conn.ReadMessage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `"call-1","NotImplemented"`) {
+		t.Fatalf("first response = %s, want the CALLERROR for call-1", data)
+	}
+}
+
+func TestCallResultErrorIsReported(t *testing.T) {
+	received := make(chan protocol.CallResultError, 1)
+	conn := interopDial(t, Config{
+		OnCallResultError: func(_ *Session, message protocol.CallResultError) { received <- message },
+	}, protocol.OCPP21)
+	if err := conn.WriteMessage(websocket.TextMessage, []byte(`[5,"id-1","FormatViolation","bad",{}]`)); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case message := <-received:
+		if message.ID != "id-1" || message.Code != "FormatViolation" {
+			t.Fatalf("message = %+v", message)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("OnCallResultError was not called")
+	}
+	// It is never answered, and the connection stays usable.
+	if err := conn.WriteMessage(websocket.TextMessage, []byte(`[2,"call-1","Unregistered",{}]`)); err != nil {
+		t.Fatal(err)
+	}
+	_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	_, data, err := conn.ReadMessage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `"call-1"`) {
+		t.Fatalf("first response = %s, want the answer to call-1", data)
+	}
+}
+
+func TestPanickingCallResultErrorCallbackKeepsSession(t *testing.T) {
+	router := NewRouter()
+	if err := router.Handle(protocol.OCPP21, "Ping", func(context.Context, *Session, json.RawMessage) (any, error) {
+		return map[string]any{}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	conn := interopDial(t, Config{
+		Router:            router,
+		OnCallResultError: func(*Session, protocol.CallResultError) { panic("boom") },
+	}, protocol.OCPP21)
+	for _, frame := range []string{`[5,"id-1","GenericError","",{}]`, `[2,"call-1","Ping",{}]`} {
+		if err := conn.WriteMessage(websocket.TextMessage, []byte(frame)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	if _, data, err := conn.ReadMessage(); err != nil || !strings.HasPrefix(string(data), `[3,"call-1"`) {
+		t.Fatalf("response = %s, %v", data, err)
 	}
 }

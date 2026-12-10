@@ -99,9 +99,15 @@ type Config struct {
 	CheckOrigin        func(*http.Request) bool
 	OnConnect          func(*Session)
 	OnDisconnect       func(*Session, error)
-	Logger             Logger
-	Metrics            Metrics
-	Security           SecurityConfig
+	// OnCallResultError is called when an OCPP 2.1 Charging Station reports
+	// with a CALLRESULTERROR that it could not process a CALLRESULT this
+	// server sent. The message's ID is that of the original CALL. It runs
+	// like a handler: concurrently with the read loop, within
+	// MaxConcurrentHandlers.
+	OnCallResultError func(*Session, protocol.CallResultError)
+	Logger            Logger
+	Metrics           Metrics
+	Security          SecurityConfig
 }
 
 type Server struct {
@@ -684,14 +690,14 @@ func (s *Server) readLoop(session *Session) error {
 			return fmt.Errorf("OCPP only accepts WebSocket text messages")
 		}
 		session.markReceived()
-		message, err := protocol.Decode(data)
+		message, err := protocol.DecodeVersion(session.version, data)
 		if err != nil {
+			// OCPP-J requires ignoring a message type the receiver does not
+			// know, so it never ends the connection. OCPP 2.x can also say
+			// so with a CALLERROR; 1.6 has no error code for it.
 			var unsupported *protocol.UnsupportedMessageTypeError
-			if session.version != protocol.OCPP16 && errors.As(err, &unsupported) {
-				_ = session.send(session.Context(), protocol.CallError{
-					ID: unsupported.ID, Code: string(MessageTypeNotSupported),
-					Description: "message type is not supported", Details: json.RawMessage(`{}`),
-				})
+			if errors.As(err, &unsupported) {
+				s.ignoreMessage(session, unsupported)
 				continue
 			}
 			return err
@@ -708,16 +714,6 @@ func (s *Server) readLoop(session *Session) error {
 				return err
 			}
 		case protocol.Send:
-			if session.version != protocol.OCPP21 {
-				if session.version == protocol.OCPP201 {
-					_ = session.send(session.Context(), protocol.CallError{
-						ID: value.ID, Code: string(MessageTypeNotSupported),
-						Description: "SEND is only supported by OCPP 2.1", Details: json.RawMessage(`{}`),
-					})
-					continue
-				}
-				return fmt.Errorf("SEND is only supported by OCPP 2.1")
-			}
 			switch err := session.startHandler(func(ctx context.Context) {
 				s.handleSend(ctx, session, value)
 			}); {
@@ -730,10 +726,55 @@ func (s *Server) readLoop(session *Session) error {
 		case protocol.CallResult, protocol.CallError:
 			// Unknown IDs are late or unsolicited responses and are ignored.
 			session.resolve(message)
+		case protocol.CallResultError:
+			if err := s.receiveCallResultError(session, value); err != nil {
+				return err
+			}
 		default:
 			return fmt.Errorf("unexpected inbound message type %d", message.Type())
 		}
 	}
+}
+
+// ignoreMessage drops a message whose type the session's OCPP version does
+// not define.
+func (s *Server) ignoreMessage(session *Session, unsupported *protocol.UnsupportedMessageTypeError) {
+	record := sessionLogRecord(session, LogWarn, LogMessageIgnored)
+	record.MessageType, record.MessageID, record.Reason = unsupported.Type, unsupported.ID, "unsupported_message_type"
+	s.log(session.Context(), record)
+	if session.version == protocol.OCPP16 {
+		return
+	}
+	_ = session.send(session.Context(), protocol.CallError{
+		ID: unsupported.ID, Code: string(MessageTypeNotSupported),
+		Description: "message type is not supported", Details: json.RawMessage(`{}`),
+	})
+}
+
+// receiveCallResultError reports a CALLRESULTERROR to the application. It
+// returns an error only when the session is closing.
+func (s *Server) receiveCallResultError(session *Session, message protocol.CallResultError) error {
+	record := sessionLogRecord(session, LogWarn, LogCallResultError)
+	record.MessageType, record.MessageID, record.ErrorCode = protocol.CallResultErrorType, message.ID, ErrorCode(message.Code)
+	s.log(session.Context(), record)
+	if s.config.OnCallResultError == nil {
+		return nil
+	}
+	// Off the read loop so the callback may itself use Call.
+	err := session.startHandler(func(ctx context.Context) {
+		defer func() {
+			if recover() != nil {
+				failed := record
+				failed.Level, failed.Reason = LogError, "on_call_result_error_panic"
+				s.log(ctx, failed)
+			}
+		}()
+		s.config.OnCallResultError(session, message)
+	})
+	if errors.Is(err, ErrHandlerQueueFull) {
+		return nil
+	}
+	return err
 }
 
 // rejectQueuedCall answers a CALL that arrived while session's handler

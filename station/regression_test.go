@@ -1652,13 +1652,13 @@ func TestStationRespondsToUnsupportedMessageType(t *testing.T) {
 	}
 }
 
-// TestStationDisconnectsOnUnsupportedMessageTypeUnder16 proves the graceful
-// MessageTypeNotSupported response TestStationRespondsToUnsupportedMessageType
-// proves for 2.0.1/2.1 does not apply to OCPP 1.6, which has no such
-// CALLERROR code in the spec — the same well-formed-but-unknown-type frame
-// must still disconnect under 1.6, matching csms.Server's own version gate.
-func TestStationDisconnectsOnUnsupportedMessageTypeUnder16(t *testing.T) {
+// TestStationIgnoresUnsupportedMessageTypeUnder16 proves OCPP 1.6, which has
+// no MessageTypeNotSupported code, drops the frame without answering and
+// keeps the connection, as OCPP-J requires. SEND and CALLRESULTERROR are
+// unknown types before OCPP 2.1.
+func TestStationIgnoresUnsupportedMessageTypeUnder16(t *testing.T) {
 	upgrader := websocket.Upgrader{Subprotocols: []string{string(protocol.OCPP16)}}
+	response := make(chan string, 1)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := upgrader.Upgrade(w, r, nil)
 		if err != nil {
@@ -1666,7 +1666,21 @@ func TestStationDisconnectsOnUnsupportedMessageTypeUnder16(t *testing.T) {
 		}
 		// Deliberately no conn.Close(): see TestStationRejectsBinaryFrames
 		// for why the connection is left open past this handler returning.
-		_ = conn.WriteMessage(websocket.TextMessage, []byte(`[9,"future-1",{}]`))
+		for _, frame := range []string{
+			`[9,"future-1",{}]`,
+			`[6,"send-1","NotifyPeriodicEventStream",{}]`,
+			`[5,"result-1","GenericError","",{}]`,
+			`[2,"call-1","Unregistered",{}]`,
+		} {
+			if err := conn.WriteMessage(websocket.TextMessage, []byte(frame)); err != nil {
+				return
+			}
+		}
+		_, data, err := conn.ReadMessage()
+		if err != nil {
+			return
+		}
+		response <- string(data)
 	}))
 	defer server.Close()
 
@@ -1674,17 +1688,16 @@ func TestStationDisconnectsOnUnsupportedMessageTypeUnder16(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	runDone := make(chan error, 1)
-	go func() { runDone <- st.Run(context.Background()) }()
-	t.Cleanup(st.Stop)
+	runInBackground(t, st)
 
 	select {
-	case err := <-runDone:
-		var unsupported *protocol.UnsupportedMessageTypeError
-		if err == nil || !errors.As(err, &unsupported) {
-			t.Fatalf("Run error = %v, want a *protocol.UnsupportedMessageTypeError", err)
+	case data := <-response:
+		// The first thing sent back answers the CALL, so nothing answered
+		// the three unknown frames before it.
+		if !strings.Contains(data, `"call-1","NotImplemented"`) {
+			t.Fatalf("first response = %s, want the CALLERROR for call-1", data)
 		}
 	case <-time.After(2 * time.Second):
-		t.Fatal("station did not disconnect for an unsupported message type under OCPP 1.6")
+		t.Fatal("station did not stay connected to answer the CALL")
 	}
 }

@@ -237,9 +237,11 @@ cause and the OCPP-J version.
 - Payload syntax error: OCPP 1.6 `FormationViolation`, OCPP 2.0.1/2.1
   `FormatViolation`
 
-An invalid confirmation is converted into `InternalError`. A MessageType
-unsupported on OCPP 2.0.1/2.1 is answered with a `MessageTypeNotSupported`
-CALLERROR.
+An invalid confirmation is converted into `InternalError`. An unknown
+MessageType is ignored, as OCPP-J requires, and the connection stays open;
+on OCPP 2.0.1/2.1 it is also reported with a `MessageTypeNotSupported`
+CALLERROR. An OCPP 2.1 `CALLRESULTERROR` is delivered to
+`Config.OnCallResultError`.
 
 ## OCPP 1.6 Core Profile
 

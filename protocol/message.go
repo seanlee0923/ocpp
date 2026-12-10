@@ -21,7 +21,9 @@ const (
 	CallType       MessageTypeID = 2
 	CallResultType MessageTypeID = 3
 	CallErrorType  MessageTypeID = 4
-	SendType       MessageTypeID = 6
+	// CallResultErrorType is OCPP 2.1's CALLRESULTERROR.
+	CallResultErrorType MessageTypeID = 5
+	SendType            MessageTypeID = 6
 )
 
 var ErrInvalidMessage = errors.New("invalid OCPP message")
@@ -44,8 +46,8 @@ const (
 	MaxErrorDescriptionLength = 255
 )
 
-// Message is implemented by the four OCPP-J wire frame types Call,
-// CallResult, CallError, and Send. It is sealed because Encode cannot safely
+// Message is implemented by the OCPP-J wire frame types Call, CallResult,
+// CallError, CallResultError, and Send. It is sealed because Encode cannot safely
 // serialize arbitrary external implementations.
 type Message interface {
 	Type() MessageTypeID
@@ -114,7 +116,37 @@ func (m CallError) Type() MessageTypeID { return CallErrorType }
 func (m CallError) UniqueID() string    { return m.ID }
 func (CallError) ocppMessage()          {}
 
+// CallResultError is an OCPP 2.1 message reporting that a CALLRESULT could
+// not be processed. ID is that of the CALLRESULT it refers to. It is never
+// answered.
+type CallResultError struct {
+	ID          string
+	Code        string
+	Description string
+	Details     json.RawMessage
+}
+
+func (m CallResultError) Type() MessageTypeID { return CallResultErrorType }
+func (m CallResultError) UniqueID() string    { return m.ID }
+func (CallResultError) ocppMessage()          {}
+
+// DecodeVersion decodes a frame received on a connection that negotiated
+// version. Unlike Decode, it reports a message type that version does not
+// define (SEND and CALLRESULTERROR before OCPP 2.1) as an
+// *UnsupportedMessageTypeError, whatever the rest of the frame looks like.
+func DecodeVersion(version Version, data []byte) (Message, error) {
+	return decode(data, func(messageType MessageTypeID) bool {
+		return version == OCPP21 || (messageType != SendType && messageType != CallResultErrorType)
+	})
+}
+
+// Decode decodes an OCPP-J frame of any message type known to any supported
+// version.
 func Decode(data []byte) (Message, error) {
+	return decode(data, func(MessageTypeID) bool { return true })
+}
+
+func decode(data []byte, defined func(MessageTypeID) bool) (Message, error) {
 	if err := validateJSONSyntax(data); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrInvalidMessage, err)
 	}
@@ -136,6 +168,10 @@ func Decode(data []byte) (Message, error) {
 	var messageType MessageTypeID
 	if err := json.Unmarshal(fields[0], &messageType); err != nil {
 		return nil, fmt.Errorf("%w: invalid message type", ErrInvalidMessage)
+	}
+
+	if !defined(messageType) {
+		return nil, unsupportedMessageType(messageType, fields)
 	}
 
 	switch messageType {
@@ -179,24 +215,40 @@ func Decode(data []byte) (Message, error) {
 		}
 		return CallResult{ID: id, Payload: fields[2]}, nil
 	case CallErrorType:
-		if len(fields) != 5 {
-			return nil, fmt.Errorf("%w: CALLERROR requires 5 fields", ErrInvalidMessage)
+		return decodeError("CALLERROR", fields)
+	case CallResultErrorType:
+		decoded, err := decodeError("CALLRESULTERROR", fields)
+		if err != nil {
+			return nil, err
 		}
-		var id, code, description string
-		if json.Unmarshal(fields[1], &id) != nil || !validLength(id, MaxUniqueIDLength) || json.Unmarshal(fields[2], &code) != nil || !validLength(code, MaxErrorCodeLength) || json.Unmarshal(fields[3], &description) != nil || utf8.RuneCountInString(description) > MaxErrorDescriptionLength || !isObject(fields[4]) {
-			return nil, fmt.Errorf("%w: invalid CALLERROR", ErrInvalidMessage)
-		}
-		return CallError{ID: id, Code: code, Description: description, Details: fields[4]}, nil
+		return CallResultError(decoded.(CallError)), nil
 	default:
-		id := "-1"
-		if len(fields) > 1 {
-			var candidate string
-			if json.Unmarshal(fields[1], &candidate) == nil && validLength(candidate, MaxUniqueIDLength) {
-				id = candidate
-			}
-		}
-		return nil, &UnsupportedMessageTypeError{ID: id, Type: messageType}
+		return nil, unsupportedMessageType(messageType, fields)
 	}
+}
+
+// decodeError decodes the five-field layout CALLERROR and CALLRESULTERROR
+// share.
+func decodeError(name string, fields []json.RawMessage) (Message, error) {
+	if len(fields) != 5 {
+		return nil, fmt.Errorf("%w: %s requires 5 fields", ErrInvalidMessage, name)
+	}
+	var id, code, description string
+	if json.Unmarshal(fields[1], &id) != nil || !validLength(id, MaxUniqueIDLength) || json.Unmarshal(fields[2], &code) != nil || !validLength(code, MaxErrorCodeLength) || json.Unmarshal(fields[3], &description) != nil || utf8.RuneCountInString(description) > MaxErrorDescriptionLength || !isObject(fields[4]) {
+		return nil, fmt.Errorf("%w: invalid %s", ErrInvalidMessage, name)
+	}
+	return CallError{ID: id, Code: code, Description: description, Details: fields[4]}, nil
+}
+
+func unsupportedMessageType(messageType MessageTypeID, fields []json.RawMessage) error {
+	id := "-1"
+	if len(fields) > 1 {
+		var candidate string
+		if json.Unmarshal(fields[1], &candidate) == nil && validLength(candidate, MaxUniqueIDLength) {
+			id = candidate
+		}
+	}
+	return &UnsupportedMessageTypeError{ID: id, Type: messageType}
 }
 
 func Encode(message Message) ([]byte, error) {
@@ -221,6 +273,11 @@ func Encode(message Message) ([]byte, error) {
 			return nil, fmt.Errorf("%w: invalid CALLERROR", ErrInvalidMessage)
 		}
 		return json.Marshal([]any{CallErrorType, m.ID, m.Code, m.Description, normalizedObject(m.Details)})
+	case CallResultError:
+		if !validLength(m.ID, MaxUniqueIDLength) || !validLength(m.Code, MaxErrorCodeLength) || utf8.RuneCountInString(m.Description) > MaxErrorDescriptionLength || !isObject(normalizedObject(m.Details)) {
+			return nil, fmt.Errorf("%w: invalid CALLRESULTERROR", ErrInvalidMessage)
+		}
+		return json.Marshal([]any{CallResultErrorType, m.ID, m.Code, m.Description, normalizedObject(m.Details)})
 	default:
 		return nil, fmt.Errorf("unsupported message type %T", message)
 	}

@@ -13,6 +13,11 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 - 각 profile에 `SetRegistrationRestorer` 추가 — BootNotification을 보내지 않은 세션의
   등록 상태를 애플리케이션이 알려줄 수 있다.
+- OCPP 2.1 `CALLRESULTERROR`(MessageType 5) 지원 — `protocol.CallResultError`,
+  `csms.Config.OnCallResultError`, `station.Config.OnCallResultError`. 지금까지는
+  `MessageTypeNotSupported`로 응답했다.
+- `protocol.DecodeVersion` 추가 — 협상한 버전에 없는 MessageType을
+  `*UnsupportedMessageTypeError`로 보고한다.
 
 ### Fixed
 
@@ -24,6 +29,9 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
   충전기를 `ErrPongTimeout`으로 끊던 문제 수정. 이제 `station`과 같이 모든 수신 frame이
   `PongTimeout`을 갱신한다.
   ([#4](https://github.com/seanlee0923/ocpp/issues/4))
+- 알 수 없는 MessageType을 받으면 OCPP 1.6 연결을 끊던 문제 수정. OCPP-J 규정대로
+  무시한다. 1.6에서 받은 SEND도 같다.
+  ([#5](https://github.com/seanlee0923/ocpp/issues/5))
 
 ### Changed
 
