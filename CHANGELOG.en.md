@@ -11,6 +11,8 @@ the same major version.
 
 ### Added
 
+- A negative `csms.Config.PingInterval` or `PongTimeout` now disables it. There
+  was previously no way to turn them off. ([#10](https://github.com/seanlee0923/ocpp/issues/10))
 - Added `csms.Config.AllowConcurrentCalls` and
   `station.Config.AllowConcurrentCalls`, which restore the previous behavior of
   sending CALLs concurrently.

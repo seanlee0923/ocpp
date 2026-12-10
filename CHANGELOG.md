@@ -11,6 +11,8 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ### Added
 
+- `csms.Config.PingInterval`과 `PongTimeout`에 음수를 주면 해당 기능을 끈다. 이전에는
+  끌 방법이 없었다. ([#10](https://github.com/seanlee0923/ocpp/issues/10))
 - `csms.Config.AllowConcurrentCalls`, `station.Config.AllowConcurrentCalls` 추가 —
   CALL을 동시에 보내던 이전 동작을 선택한다.
 - 각 profile에 `SetRegistrationRestorer` 추가 — BootNotification을 보내지 않은 세션의

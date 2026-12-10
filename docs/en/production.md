@@ -17,8 +17,10 @@ shutdown context enough deadline for business handlers to finish cleanly.
 - `MaxConcurrentHandlers`: per-session cap on concurrently running inbound handlers
 - `WriteTimeout`, `PingInterval`, `PongTimeout`, `IdleTimeout`: connection lifecycle
 
+A negative `PingInterval` or `PongTimeout` disables it.
+
 Zero selects the documented default, except `IdleTimeout: 0`, which
-disables idle detection. Negative durations and limits are rejected as
+disables idle detection. Other negative durations and limits are rejected as
 invalid configuration. Construct `Config` with keyed fields, propagate the
 handler's context to DB and outbound calls, and avoid unbounded background
 goroutines.

@@ -103,12 +103,19 @@ type Config struct {
 	UniqueIDGenerator    UniqueIDGenerator
 	OnDuplicateSession   DuplicateSessionHandler
 	WriteTimeout         time.Duration
-	PingInterval         time.Duration
-	PongTimeout          time.Duration
-	IdleTimeout          time.Duration
-	CheckOrigin          func(*http.Request) bool
-	OnConnect            func(*Session)
-	OnDisconnect         func(*Session, error)
+	// PingInterval is how often the server sends a WebSocket ping. Default:
+	// 30s. A negative value disables pings.
+	PingInterval time.Duration
+	// PongTimeout closes a session that has sent no frame at all (pong, ping
+	// or message) for this long. Default: 90s. A negative value disables it,
+	// leaving a dead connection undetected until TCP notices. With
+	// PingInterval disabled, the Charging Station must send something on its
+	// own within this time.
+	PongTimeout  time.Duration
+	IdleTimeout  time.Duration
+	CheckOrigin  func(*http.Request) bool
+	OnConnect    func(*Session)
+	OnDisconnect func(*Session, error)
 	// OnCallResultError is called when an OCPP 2.1 Charging Station reports
 	// with a CALLRESULTERROR that it could not process a CALLRESULT this
 	// server sent. The message's ID is that of the original CALL. It runs
@@ -201,8 +208,8 @@ func New(config Config) (*Server, error) {
 	if config.PongTimeout == 0 {
 		config.PongTimeout = 90 * time.Second
 	}
-	if config.WriteTimeout < 0 || config.PingInterval < 0 || config.PongTimeout < 0 || config.IdleTimeout < 0 {
-		return nil, fmt.Errorf("%w: write, ping, pong and idle timeouts must not be negative", ErrInvalidConfiguration)
+	if config.WriteTimeout < 0 || config.IdleTimeout < 0 {
+		return nil, fmt.Errorf("%w: write and idle timeouts must not be negative", ErrInvalidConfiguration)
 	}
 	if config.PingInterval > 0 && config.PongTimeout > 0 && config.PongTimeout <= config.PingInterval {
 		return nil, fmt.Errorf("%w: pong timeout must be greater than ping interval", ErrInvalidConfiguration)

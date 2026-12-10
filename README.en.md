@@ -536,7 +536,8 @@ the existing public API is preserved within the same major version.
 
 `csms.Config` should be constructed with keyed field literals. A zero value
 for a duration or limit selects the documented default, except
-`IdleTimeout: 0`, which disables idle detection. Negative durations and
+`IdleTimeout: 0`, which disables idle detection. A negative `PingInterval`
+or `PongTimeout` disables it; other negative durations and
 limits are rejected with `csms.ErrInvalidConfiguration`.
 `Server.Shutdown` is safe to call multiple times, but the server cannot be
 restarted after shutdown.
