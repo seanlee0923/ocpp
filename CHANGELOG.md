@@ -20,6 +20,8 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
   ([#19](https://github.com/seanlee0923/ocpp/issues/19))
 - `CallError.Details`에 `[]byte`를 넣으면 base64 문자열로 인코딩돼 빈 객체가 전송되던
   문제 수정. JSON으로 취급한다. ([#20](https://github.com/seanlee0923/ocpp/issues/20))
+- `PongTimeout`을 끄면 `SessionInfo.LastPongAt`이 갱신되지 않던 문제 수정.
+  ([#21](https://github.com/seanlee0923/ocpp/issues/21))
 ## [0.5.0] - 2026-12-10
 
 ### Added

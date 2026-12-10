@@ -23,6 +23,8 @@ the same major version.
 - `CallError.Details` given as `[]byte` was encoded as a base64 string and so
   sent as an empty object. It is now treated as JSON.
   ([#20](https://github.com/seanlee0923/ocpp/issues/20))
+- `SessionInfo.LastPongAt` was not updated when `PongTimeout` was disabled.
+  ([#21](https://github.com/seanlee0923/ocpp/issues/21))
 ## [0.5.0] - 2026-12-10
 
 ### Added

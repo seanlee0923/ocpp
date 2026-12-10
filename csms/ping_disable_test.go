@@ -62,3 +62,26 @@ func TestOtherNegativeTimeoutsAreStillRejected(t *testing.T) {
 		}
 	}
 }
+
+func TestLastPongAtIsRecordedWithPongTimeoutDisabled(t *testing.T) {
+	connected := make(chan *Session, 1)
+	conn := interopDial(t, Config{
+		PingInterval: 10 * time.Millisecond, PongTimeout: -1,
+		OnConnect: func(session *Session) { connected <- session },
+	}, protocol.OCPP16)
+	go func() { // reading is what answers the pings
+		for {
+			if _, _, err := conn.ReadMessage(); err != nil {
+				return
+			}
+		}
+	}()
+	session := <-connected
+	deadline := time.Now().Add(2 * time.Second)
+	for session.Info().LastPongAt.IsZero() {
+		if time.Now().After(deadline) {
+			t.Fatal("LastPongAt was never set")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}

@@ -383,28 +383,28 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	session.state.Store(uint32(SessionActive))
 	session.lastReceivedAt.Store(session.connectedAt.UnixNano())
-	if session.pongTimeout > 0 {
-		_ = conn.SetReadDeadline(time.Now().Add(session.pongTimeout))
-		conn.SetPongHandler(func(string) error {
-			session.markPong()
-			return session.touchReadDeadline()
-		})
-		// Overriding the ping handler replaces gorilla's default one, which
-		// is what answers the Charging Station's pings, so this one has to
-		// send the pong itself. A closed connection or a write timeout is
-		// not fatal to the read loop, matching the default.
-		conn.SetPingHandler(func(data string) error {
-			if err := session.touchReadDeadline(); err != nil {
-				return err
-			}
-			err := conn.WriteControl(websocket.PongMessage, []byte(data), time.Now().Add(session.writeTimeout))
-			var netErr net.Error
-			if errors.Is(err, websocket.ErrCloseSent) || errors.As(err, &netErr) && netErr.Timeout() {
-				return nil
-			}
+	// Does nothing when PongTimeout is disabled; the handlers are installed
+	// regardless, so LastPongAt is still recorded.
+	_ = session.touchReadDeadline()
+	conn.SetPongHandler(func(string) error {
+		session.markPong()
+		return session.touchReadDeadline()
+	})
+	// Overriding the ping handler replaces gorilla's default one, which
+	// is what answers the Charging Station's pings, so this one has to
+	// send the pong itself. A closed connection or a write timeout is
+	// not fatal to the read loop, matching the default.
+	conn.SetPingHandler(func(data string) error {
+		if err := session.touchReadDeadline(); err != nil {
 			return err
-		})
-	}
+		}
+		err := conn.WriteControl(websocket.PongMessage, []byte(data), time.Now().Add(session.writeTimeout))
+		var netErr net.Error
+		if errors.Is(err, websocket.ErrCloseSent) || errors.As(err, &netErr) && netErr.Timeout() {
+			return nil
+		}
+		return err
+	})
 	if err := s.activateReservation(identity, reservation, session); err != nil {
 		_ = session.closeWithError(err)
 		return
