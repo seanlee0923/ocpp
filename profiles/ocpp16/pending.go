@@ -64,16 +64,27 @@ func (profile *Profile) wasRequested(session *csms.Session, action string) bool 
 // withdraws that.
 func (profile *Profile) expect(session *csms.Session, action string) func() {
 	state := profile.stateFor(session)
-	add := func(delta int) {
+	state.requestedMu.Lock()
+	defer state.requestedMu.Unlock()
+	if state.requested == nil {
+		state.requested = make(map[string]int)
+	}
+	requested := state.requested
+	requested[action]++
+	return func() {
 		state.requestedMu.Lock()
 		defer state.requestedMu.Unlock()
-		if state.requested == nil {
-			state.requested = make(map[string]int)
-		}
-		state.requested[action] += delta
+		// If a BootNotification has cleared them since, this is a map
+		// nothing reads any more.
+		requested[action]--
 	}
-	add(1)
-	return func() { add(-1) }
+}
+
+// forgetRequests drops what was requested before a BootNotification.
+func (state *sessionState) forgetRequests() {
+	state.requestedMu.Lock()
+	defer state.requestedMu.Unlock()
+	state.requested = nil
 }
 
 // callRequesting is callBooted for a request that makes the Charging Station

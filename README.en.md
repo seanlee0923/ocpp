@@ -335,7 +335,8 @@ While `Pending`, "asked for" means requested through the profile's
 `CallTriggerMessage` (the requested message), or on 2.0.1/2.1
 `CallGetBaseReport`/`CallGetReport` (`NotifyReport`). Rejections are
 `ProtocolError` on 1.6 and, as the specification requires, `SecurityError` on
-2.0.1/2.1. BootNotification is always handled.
+2.0.1/2.1. BootNotification is always handled, and clears what was requested
+before it.
 
 A profile cannot see requests sent with `csms.Call`. If you send them that way,
 or want your own rule, accept everything while `Pending` and decide in your

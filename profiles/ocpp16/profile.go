@@ -110,6 +110,7 @@ func (profile *Profile) HandleBootNotification(handler BootNotificationHandler) 
 			return confirmation, err
 		}
 		state := profile.stateFor(session)
+		state.forgetRequests()
 		switch confirmation.Status {
 		case v16.BootNotificationConfirmationStatusAccepted:
 			state.registration.Store(uint32(RegistrationAccepted))

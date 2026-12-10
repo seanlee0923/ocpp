@@ -316,7 +316,7 @@ BootNotification에 답한 상태에 따라 profile이 스펙대로 제한합니
 `Pending`에서 "요청한 메시지"는 profile의 `CallTriggerMessage`(요청한 메시지)와, 2.0.1/2.1의
 `CallGetBaseReport`/`CallGetReport`(`NotifyReport`)로 요청한 것입니다. 거부는 1.6에서는
 `ProtocolError`, 2.0.1/2.1에서는 스펙이 정한 `SecurityError`입니다. BootNotification은 항상
-처리합니다.
+처리하며, 그때 이전에 요청한 것은 초기화됩니다.
 
 profile은 `csms.Call`로 직접 보낸 요청은 알 수 없습니다. 그렇게 쓰거나 직접 규칙을 정하려면
 `Pending`의 메시지를 모두 받고 핸들러에서 `profile.State(session)`으로 판단합니다.

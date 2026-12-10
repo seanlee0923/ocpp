@@ -137,3 +137,22 @@ func TestAllowAllWhilePendingDoesNotAdmitRejected(t *testing.T) {
 		t.Fatalf("Heartbeat = %#v", response)
 	}
 }
+
+// A new BootNotification starts over: what was requested before it no longer
+// admits anything.
+func TestBootNotificationClearsRequestedMessages(t *testing.T) {
+	profile, conn, session := pendingStation(t)
+	trigger(t, profile, conn, session, "Accepted")
+	if response := heartbeat(t, conn); response.Type() != protocol.CallResultType {
+		t.Fatalf("triggered Heartbeat = %#v", response)
+	}
+	boot(t, conn)
+	if response := heartbeat(t, conn); response.Type() != protocol.CallErrorType {
+		t.Fatalf("Heartbeat after a new BootNotification = %#v", response)
+	}
+	// And asking again works.
+	trigger(t, profile, conn, session, "Accepted")
+	if response := heartbeat(t, conn); response.Type() != protocol.CallResultType {
+		t.Fatalf("Heartbeat after asking again = %#v", response)
+	}
+}
