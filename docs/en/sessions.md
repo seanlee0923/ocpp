@@ -43,8 +43,8 @@ promptly; hand off anything slow to its own goroutine.
 
 `PingInterval`, `PongTimeout`, and `IdleTimeout` manage connection health, but
 they measure different things. `PingInterval` is how often the server sends a
-WebSocket ping, `PongTimeout` is the read deadline waiting for the matching
-pong, and `IdleTimeout` measures silence in **OCPP messages**. `IdleTimeout`
+WebSocket ping, `PongTimeout` is the read deadline that expires when the
+station sends no frame at all (pong, ping, or OCPP message), and `IdleTimeout` measures silence in **OCPP messages**. `IdleTimeout`
 therefore does not count pongs as activity: a charging station whose ping/pong
 is perfectly healthy but that sends no OCPP message (no Heartbeat, no
 StatusNotification) is still closed with `ErrIdleTimeout`. That is deliberate —

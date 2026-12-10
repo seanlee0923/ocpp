@@ -122,6 +122,16 @@ func (s *Session) markReceived() { s.lastReceivedAt.Store(time.Now().UnixNano())
 func (s *Session) markSent()     { s.lastSentAt.Store(time.Now().UnixNano()) }
 func (s *Session) markPong()     { s.lastPongAt.Store(time.Now().UnixNano()) }
 
+// touchReadDeadline pushes the read deadline out by a full pongTimeout. Only
+// called from the read goroutine, including the ping/pong handlers gorilla
+// runs inside a read.
+func (s *Session) touchReadDeadline() error {
+	if s.pongTimeout <= 0 {
+		return nil
+	}
+	return s.conn.SetReadDeadline(time.Now().Add(s.pongTimeout))
+}
+
 func loadTime(value *atomic.Int64) time.Time {
 	nanoseconds := value.Load()
 	if nanoseconds == 0 {

@@ -20,6 +20,10 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
   OCPP-J는 재연결 시 BootNotification을 다시 보내지 말라고 하는데, 등록 상태가 세션에만
   있어 CSMS 재시작이나 네트워크 순단 뒤 규정을 지키는 충전기가 동작하지 못했다.
   ([#3](https://github.com/seanlee0923/ocpp/issues/3))
+- `csms`가 pong만으로 생존을 판정해, 메시지나 ping을 계속 보내지만 pong을 보내지 않는
+  충전기를 `ErrPongTimeout`으로 끊던 문제 수정. 이제 `station`과 같이 모든 수신 frame이
+  `PongTimeout`을 갱신한다.
+  ([#4](https://github.com/seanlee0923/ocpp/issues/4))
 
 ### Changed
 

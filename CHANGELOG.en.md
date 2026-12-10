@@ -21,6 +21,10 @@ the same major version.
   reconnect, but the registration state lived only on the session, so
   conforming stations stopped working after a CSMS restart or a network blip.
   ([#3](https://github.com/seanlee0923/ocpp/issues/3))
+- `csms` no longer closes with `ErrPongTimeout` a station that keeps sending
+  messages or pings but no pongs. As in `station`, any inbound frame now resets
+  `PongTimeout`.
+  ([#4](https://github.com/seanlee0923/ocpp/issues/4))
 
 ### Changed
 

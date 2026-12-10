@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -317,7 +318,22 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_ = conn.SetReadDeadline(time.Now().Add(session.pongTimeout))
 		conn.SetPongHandler(func(string) error {
 			session.markPong()
-			return conn.SetReadDeadline(time.Now().Add(session.pongTimeout))
+			return session.touchReadDeadline()
+		})
+		// Overriding the ping handler replaces gorilla's default one, which
+		// is what answers the Charging Station's pings, so this one has to
+		// send the pong itself. A closed connection or a write timeout is
+		// not fatal to the read loop, matching the default.
+		conn.SetPingHandler(func(data string) error {
+			if err := session.touchReadDeadline(); err != nil {
+				return err
+			}
+			err := conn.WriteControl(websocket.PongMessage, []byte(data), time.Now().Add(session.writeTimeout))
+			var netErr net.Error
+			if errors.Is(err, websocket.ErrCloseSent) || errors.As(err, &netErr) && netErr.Timeout() {
+				return nil
+			}
+			return err
 		})
 	}
 	if err := s.activateReservation(identity, reservation, session); err != nil {
@@ -658,6 +674,10 @@ func (s *Server) readLoop(session *Session) error {
 			if netErr, ok := err.(interface{ Timeout() bool }); ok && netErr.Timeout() {
 				return fmt.Errorf("%w: %v", ErrPongTimeout, err)
 			}
+			return err
+		}
+		// Any frame proves the Charging Station is alive, not only a pong.
+		if err := session.touchReadDeadline(); err != nil {
 			return err
 		}
 		if messageType != websocket.TextMessage {
