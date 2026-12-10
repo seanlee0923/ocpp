@@ -31,6 +31,11 @@ func (s *Station) SetURL(endpoint string) error {
 	if err != nil || (parsed.Scheme != "ws" && parsed.Scheme != "wss") || parsed.Host == "" {
 		return fmt.Errorf("station: URL must be a ws:// or wss:// address")
 	}
+	// The identity is appended to the path, and the WebSocket dialer refuses
+	// credentials in a URL, so none of these could ever be dialed.
+	if parsed.User != nil || parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" {
+		return fmt.Errorf("station: URL must not contain credentials, a query or a fragment; use SetBasicAuth for credentials")
+	}
 	s.settingsMu.Lock()
 	defer s.settingsMu.Unlock()
 	s.settings.url = endpoint
@@ -111,17 +116,12 @@ func retire(conn *stationConn) {
 }
 
 // Stop ends Run's connect/reconnect loop and closes the current connection,
-// if any. Run can be called again afterwards; handlers stay registered.
-//
-// Stop before the first Run makes that Run return ErrStopped at once.
-// Otherwise it does nothing when Run is not in progress. Safe to call more
-// than once.
+// if any. The Station then stays stopped: Run returns ErrStopped, including
+// one that was started just before and has not got going yet, until Reset is
+// called. Safe to call more than once.
 func (s *Station) Stop() {
 	s.runMu.Lock()
 	defer s.runMu.Unlock()
-	if s.runDone == nil && s.hasRun {
-		return
-	}
 	if !isClosed(s.stopCh) {
 		close(s.stopCh)
 	}
@@ -130,39 +130,71 @@ func (s *Station) Stop() {
 	}
 }
 
-// beginRun claims the Station for one Run, returning the channel Stop closes
-// to end it and the function that releases the claim. A Run that is still
-// winding down after Stop is waited for.
-func (s *Station) beginRun(ctx context.Context) (<-chan struct{}, func(), error) {
+// Reset makes a stopped Station usable again, keeping its handlers and
+// settings:
+//
+//	st.Stop()
+//	st.Reset()
+//	go st.Run(ctx)
+//
+// It does nothing if the Station is not stopped.
+func (s *Station) Reset() {
+	s.runMu.Lock()
+	defer s.runMu.Unlock()
+	if isClosed(s.stopCh) {
+		s.stopCh = make(chan struct{})
+	}
+}
+
+// activeRun is what other goroutines need to know about the Run in progress.
+type activeRun struct {
+	ctx  context.Context
+	stop <-chan struct{}
+	// finalAt is set while Run is reporting a disconnect it will return
+	// after, unless Reconnect is called. Guarded by runMu.
+	finalAt *uint64
+}
+
+// ending reports whether run is on its way to returning.
+func (s *Station) ending(run *activeRun) bool {
+	return run.ctx.Err() != nil || isClosed(run.stop) ||
+		run.finalAt != nil && *run.finalAt == s.reconnectRequests.Load()
+}
+
+// beginRun claims the Station for one Run, returning the claim and the
+// function that releases it. A previous Run that is ending is waited for.
+func (s *Station) beginRun(ctx context.Context) (*activeRun, func(), error) {
 	for {
 		s.runMu.Lock()
-		if s.runDone == nil {
-			if s.hasRun {
-				s.stopCh = make(chan struct{})
-			}
-			s.hasRun = true
-			done := make(chan struct{})
-			s.runDone = done
-			stop := s.stopCh
+		if s.active == nil {
+			run := &activeRun{ctx: ctx, stop: s.stopCh}
+			s.active = run
 			s.runMu.Unlock()
-			return stop, func() {
+			return run, func() {
 				s.runMu.Lock()
 				defer s.runMu.Unlock()
-				s.runDone = nil
-				close(done)
+				s.active = nil
 			}, nil
 		}
-		stopping, previous := isClosed(s.stopCh), s.runDone
+		ending := s.ending(s.active)
 		s.runMu.Unlock()
-		if !stopping {
+		if !ending {
 			return nil, nil, ErrAlreadyRunning
 		}
 		select {
-		case <-previous:
+		case <-time.After(5 * time.Millisecond):
 		case <-ctx.Done():
 			return nil, nil, ctx.Err()
 		}
 	}
+}
+
+// setFinal records whether run will return unless Reconnect is called after
+// the given number of requests.
+func (s *Station) setFinal(run *activeRun, requests *uint64) {
+	s.runMu.Lock()
+	defer s.runMu.Unlock()
+	run.finalAt = requests
 }
 
 func isClosed(channel <-chan struct{}) bool {

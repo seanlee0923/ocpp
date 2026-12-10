@@ -402,6 +402,7 @@ type stationConn struct {
 	pending      map[string]chan callOutcome
 	closed       chan struct{}
 	closeOnce    sync.Once
+	cause        error // why it was closed; read only after close returns
 	handlerWG    sync.WaitGroup
 	inFlight     atomic.Int32 // handlers admitted and not yet finished
 	pingInterval time.Duration
@@ -497,6 +498,7 @@ func (c *stationConn) pingLoop(interval time.Duration) {
 
 func (c *stationConn) close(cause error) {
 	c.closeOnce.Do(func() {
+		c.cause = cause
 		close(c.closed)
 		c.cancel()
 		c.pendingMu.Lock()
@@ -707,10 +709,9 @@ type Station struct {
 	conn         *stationConn
 	state        atomic.Uint32
 
-	runMu   sync.Mutex
-	stopCh  chan struct{} // closed by Stop; replaced for each new Run
-	runDone chan struct{} // nil unless Run is in progress
-	hasRun  bool
+	runMu  sync.Mutex
+	stopCh chan struct{} // closed by Stop; replaced by Reset
+	active *activeRun    // nil unless Run is in progress
 
 	reconnectRequests atomic.Uint64
 	wake              chan struct{} // ends a retry delay early
@@ -824,12 +825,16 @@ func (s *Station) callOnDisconnect(cause error) {
 // own goroutine, one at a time per Station. Returns ctx.Err(), ErrStopped,
 // ErrAlreadyRunning, or the terminal dial/connection error (only when
 // ReconnectPolicy is nil).
+//
+// A new Run may be started while the previous one is ending, for example from
+// OnDisconnect with `go`; it waits for the previous one to return.
 func (s *Station) Run(ctx context.Context) error {
-	stop, end, err := s.beginRun(ctx)
+	run, end, err := s.beginRun(ctx)
 	if err != nil {
 		return err
 	}
 	defer end()
+	stop := run.stop
 	for attempt := 0; ; {
 		if stopped, err := stoppedOrDone(ctx, stop); stopped {
 			return err
@@ -842,6 +847,7 @@ func (s *Station) Run(ctx context.Context) error {
 		// A Reconnect after this point wants a connection newer than the one
 		// about to be made.
 		requests := s.reconnectRequests.Load()
+		s.setFinal(run, nil)
 		reconnectRequested := func() bool { return s.reconnectRequests.Load() != requests }
 
 		// attemptErr ends up holding whichever error this attempt
@@ -866,15 +872,20 @@ func (s *Station) Run(ctx context.Context) error {
 			s.callOnConnect()
 
 			attemptErr = <-connectionResult
-			if reconnectRequested() {
+			conn.close(attemptErr)
+			// Reported only if Reconnect is what closed it, not Stop or a
+			// failure that happened while it was waiting to.
+			if errors.Is(conn.cause, ErrReconnectRequested) {
 				attemptErr = ErrReconnectRequested
 			}
-			conn.close(attemptErr)
 			graceCtx, graceCancel := context.WithTimeout(context.Background(), disconnectHandlerGrace)
 			_ = conn.waitHandlers(graceCtx)
 			graceCancel()
 			s.setConn(nil)
 			s.setState(Disconnected)
+			if s.config.ReconnectPolicy == nil {
+				s.setFinal(run, &requests)
+			}
 			s.callOnDisconnect(attemptErr)
 		} else {
 			s.setState(Disconnected)

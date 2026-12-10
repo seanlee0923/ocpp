@@ -766,8 +766,18 @@ Auth/TLS (including mTLS) are configured via `Config.BasicAuth`/
 
 ### Restarting and changing settings
 
-`Run` can be called again after `Stop`, and registered handlers are kept. The
-server URL, password, TLS configuration and keepalive can be changed; changes
+A stopped station can `Run` again after `Reset`, with its handlers kept.
+
+```go
+st.Stop()
+st.Reset()
+go st.Run(ctx)
+```
+
+`Stop` holds until `Reset`, so one that arrives right after `go st.Run(ctx)` is
+not lost.
+
+The server URL, password, TLS configuration and keepalive can be changed; changes
 apply from the next connection. Call `Reconnect` to apply them now.
 
 ```go

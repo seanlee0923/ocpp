@@ -709,8 +709,17 @@ pending Call은 즉시 실패 처리되며(오프라인 큐잉 없음), Basic Au
 
 ### 다시 시작하고 설정 바꾸기
 
-`Stop` 뒤에 `Run`을 다시 호출할 수 있고, 등록한 핸들러는 유지됩니다. 서버 주소, 비밀번호,
-TLS 설정, keepalive는 바꿀 수 있으며 다음 연결부터 적용됩니다. 바로 적용하려면
+`Stop`한 station은 `Reset`을 부르면 다시 `Run`할 수 있고, 등록한 핸들러는 유지됩니다.
+
+```go
+st.Stop()
+st.Reset()
+go st.Run(ctx)
+```
+
+`Reset` 전까지는 `Stop`이 계속 유효해서, `go st.Run(ctx)` 직후의 `Stop`도 무시되지 않습니다.
+
+서버 주소, 비밀번호, TLS 설정, keepalive는 바꿀 수 있으며 다음 연결부터 적용됩니다. 바로 적용하려면
 `Reconnect`를 호출합니다.
 
 ```go

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -118,6 +119,7 @@ func TestStationRunsAgainAfterStopAndKeepsHandlers(t *testing.T) {
 			t.Fatalf("Run = %v, want ErrStopped", err)
 		}
 		st.Stop() // nor one while nothing is running
+		st.Reset()
 	}
 }
 
@@ -129,6 +131,7 @@ func TestStationRunImmediatelyAfterStop(t *testing.T) {
 	for range 20 {
 		nextConnection(t, connections)
 		st.Stop()
+		st.Reset()
 		next := run(st)
 		if err := waitResult(t, result); !errors.Is(err, station.ErrStopped) {
 			t.Fatalf("previous Run = %v, want ErrStopped", err)
@@ -138,15 +141,115 @@ func TestStationRunImmediatelyAfterStop(t *testing.T) {
 	nextConnection(t, connections)
 }
 
-func TestStationStopBeforeFirstRun(t *testing.T) {
+// Stop holds until Reset, however it is ordered with Run.
+func TestStationStaysStoppedUntilReset(t *testing.T) {
 	server, connections := startRecordingCSMS(t, false)
 	st := newTestStation(t, station.Config{URL: wsURL(server.URL)})
 	st.Stop()
-	if err := waitResult(t, run(st)); !errors.Is(err, station.ErrStopped) {
-		t.Fatalf("first Run = %v, want ErrStopped", err)
+	for range 2 {
+		if err := waitResult(t, run(st)); !errors.Is(err, station.ErrStopped) {
+			t.Fatalf("Run = %v, want ErrStopped", err)
+		}
 	}
+	st.Reset()
 	run(st)
 	nextConnection(t, connections)
+}
+
+func TestStationStopRightAfterGoRunIsNeverLost(t *testing.T) {
+	server, _ := startRecordingCSMS(t, false)
+	st := newTestStation(t, station.Config{URL: wsURL(server.URL)})
+	for range 100 {
+		st.Reset()
+		result := run(st)
+		st.Stop() // possibly before Run has started
+		if err := waitResult(t, result); !errors.Is(err, station.ErrStopped) {
+			t.Fatalf("Run = %v, want ErrStopped", err)
+		}
+	}
+}
+
+func TestStationResetWhileRunningDoesNothing(t *testing.T) {
+	server, connections := startRecordingCSMS(t, false)
+	st := newTestStation(t, station.Config{URL: wsURL(server.URL)})
+	result := run(st)
+	nextConnection(t, connections)
+	st.Reset()
+	st.Stop()
+	if err := waitResult(t, result); !errors.Is(err, station.ErrStopped) {
+		t.Fatalf("Run = %v, want ErrStopped", err)
+	}
+}
+
+// Without a ReconnectPolicy Run is on its way out during OnDisconnect, so a
+// new Run started there must wait for it rather than be refused.
+func TestStationRunFromOnDisconnect(t *testing.T) {
+	server, connections := startRecordingCSMS(t, false)
+	var st *station.Station
+	var once sync.Once
+	second := make(chan error, 1)
+	st = newTestStation(t, station.Config{URL: wsURL(server.URL), OnDisconnect: func(*station.Station, error) {
+		once.Do(func() {
+			go func() { second <- st.Run(context.Background()) }()
+			time.Sleep(50 * time.Millisecond)
+		})
+	}})
+	run(st)
+	_ = nextConnection(t, connections).session.Close()
+	nextConnection(t, connections)
+	select {
+	case err := <-second:
+		t.Fatalf("second Run = %v", err)
+	default:
+	}
+}
+
+func TestStationRunRightAfterCancel(t *testing.T) {
+	server, connections := startRecordingCSMS(t, false)
+	st := newTestStation(t, station.Config{URL: wsURL(server.URL), OnDisconnect: func(*station.Station, error) {
+		time.Sleep(50 * time.Millisecond)
+	}})
+	ctx, cancel := context.WithCancel(context.Background())
+	first := make(chan error, 1)
+	go func() { first <- st.Run(ctx) }()
+	nextConnection(t, connections)
+	waitConnected(t, st)
+	cancel()
+	run(st)
+	nextConnection(t, connections)
+	if err := waitResult(t, first); !errors.Is(err, context.Canceled) {
+		t.Fatalf("first Run = %v", err)
+	}
+}
+
+// Stop during the wait Reconnect makes for a running handler is what ends the
+// connection, and OnDisconnect must not promise a new one.
+func TestStationStopAfterReconnectIsNotReportedAsReconnect(t *testing.T) {
+	server, connections := startRecordingCSMS(t, false)
+	causes := make(chan error, 4)
+	requested := make(chan struct{})
+	st := newTestStation(t, station.Config{URL: wsURL(server.URL), OnDisconnect: func(_ *station.Station, err error) { causes <- err }})
+	if err := station.Handle(st, func(ctx context.Context, _ v16.ResetRequest) (v16.ResetConfirmation, error) {
+		st.Reconnect()
+		close(requested)
+		<-ctx.Done()
+		return v16.ResetConfirmation{Status: v16.ResetConfirmationStatusAccepted}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	result := run(st)
+	session := nextConnection(t, connections).session
+	go func() {
+		_, _ = csms.Call[v16.ResetRequest, v16.ResetConfirmation](context.Background(), session, v16.ResetRequest{Type: v16.ResetRequestTypeSoft})
+	}()
+	<-requested
+	st.Stop()
+	if err := waitResult(t, result); !errors.Is(err, station.ErrStopped) {
+		t.Fatalf("Run = %v", err)
+	}
+	if cause := <-causes; errors.Is(cause, station.ErrReconnectRequested) {
+		t.Fatalf("OnDisconnect cause = %v", cause)
+	}
 }
 
 func TestStationRejectsConcurrentRun(t *testing.T) {
@@ -256,7 +359,7 @@ func TestStationReconnectWhileNotRunningDoesNothing(t *testing.T) {
 
 func TestStationSetterValidation(t *testing.T) {
 	st := newTestStation(t, station.Config{URL: "ws://localhost"})
-	for _, url := range []string{"", "localhost:80", "http://localhost", "ws://"} {
+	for _, url := range []string{"", "localhost:80", "http://localhost", "ws://", "ws://user:pw@localhost", "ws://localhost/?a=b", "ws://localhost/?", "ws://localhost/#x"} {
 		if err := st.SetURL(url); err == nil {
 			t.Errorf("SetURL(%q) accepted", url)
 		}

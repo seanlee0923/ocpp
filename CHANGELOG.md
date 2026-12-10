@@ -13,7 +13,8 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 - 각 profile에 `AllowAllWhilePending` 추가 — `Pending` 상태의 inbound 메시지를 모두 받는다.
 - OCPP 2.0.1/2.1 profile에 `CallTriggerMessage`, `CallGetReport` 추가.
-- `station.Station`을 `Stop` 뒤에 다시 `Run`할 수 있다. 등록한 핸들러는 유지된다.
+- `station.Station.Reset` 추가 — `Stop`한 station을 다시 `Run`할 수 있게 한다. 등록한
+  핸들러는 유지된다.
 - `station.Station.Reconnect`, `SetURL`, `SetBasicAuth`, `SetTLSConfig`, `SetKeepalive` 추가 —
   객체를 새로 만들지 않고 서버 주소, 비밀번호, TLS, keepalive를 바꾼다.
 - `station.ErrAlreadyRunning`, `station.ErrReconnectRequested` 추가.

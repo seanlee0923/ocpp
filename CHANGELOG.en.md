@@ -15,7 +15,8 @@ the same major version.
   message while `Pending`.
 - Added `CallTriggerMessage` and `CallGetReport` to the OCPP 2.0.1 and 2.1
   profiles.
-- A `station.Station` can `Run` again after `Stop`; its handlers are kept.
+- Added `station.Station.Reset`, which lets a stopped station `Run` again with
+  its handlers kept.
 - Added `station.Station.Reconnect`, `SetURL`, `SetBasicAuth`, `SetTLSConfig`,
   and `SetKeepalive`, which change the server URL, password, TLS and keepalive
   without building a new station.
