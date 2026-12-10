@@ -21,6 +21,10 @@ func TestRegistrationGateAndResetRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Without a restorer a session that has not booted is let through.
+	profile.SetRegistrationRestorer(func(context.Context, *csms.Session) (RegistrationState, error) {
+		return RegistrationRejected, nil
+	})
 	var heartbeats atomic.Int32
 	if err := profile.HandleBootNotification(func(context.Context, *csms.Session, v201.BootNotificationRequest) (v201.BootNotificationConfirmation, error) {
 		return v201.BootNotificationConfirmation{CurrentTime: "2026-07-16T00:00:00Z", Interval: 300, Status: v201.BootNotificationConfirmationRegistrationStatusEnumAccepted}, nil

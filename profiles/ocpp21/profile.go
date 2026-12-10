@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"sync"
 	"sync/atomic"
 
@@ -13,7 +14,9 @@ import (
 	"github.com/seanlee0923/ocpp/v21"
 )
 
-var ErrNotBooted = errors.New("OCPP 2.1 session has not completed an accepted BootNotification")
+// ErrNotBooted is returned by outbound calls on a session whose registration
+// is Pending or Rejected.
+var ErrNotBooted = errors.New("OCPP 2.1 session registration is not accepted")
 
 type RegistrationState uint32
 
@@ -23,6 +26,10 @@ const (
 	RegistrationPending
 	RegistrationRejected
 )
+
+// RegistrationRestorer returns the registration state of a session that has
+// not sent a BootNotification. See Profile.SetRegistrationRestorer.
+type RegistrationRestorer func(context.Context, *csms.Session) (RegistrationState, error)
 
 type BootNotificationHandler func(context.Context, *csms.Session, v21.BootNotificationRequest) (v21.BootNotificationConfirmation, error)
 type HeartbeatHandler func(context.Context, *csms.Session, v21.HeartbeatRequest) (v21.HeartbeatConfirmation, error)
@@ -57,8 +64,31 @@ type PublishFirmwareStatusNotificationHandler func(context.Context, *csms.Sessio
 type sessionState struct{ registration atomic.Uint32 }
 
 type Profile struct {
-	router *csms.Router
-	states sync.Map // map[*csms.Session]*sessionState
+	router   *csms.Router
+	states   sync.Map // map[*csms.Session]*sessionState
+	restorer atomic.Pointer[RegistrationRestorer]
+}
+
+// SetRegistrationRestorer supplies the registration state of sessions that
+// have not sent a BootNotification, typically from what the application
+// stored when the Charging Station last booted.
+//
+// A Charging Station that reconnects does not send BootNotification again
+// (OCPP-J "Reconnecting"), so by default the profile does not know its state
+// and lets its messages through; it only blocks a session it has itself
+// answered with Pending or Rejected. With a restorer, return
+// RegistrationRejected for a Charging Station that must boot first, or
+// RegistrationUnknown to let it through.
+//
+// restore is called at most once per session, unless it returns an error, in
+// which case the message is refused and the next one asks again. It may be
+// called concurrently.
+func (profile *Profile) SetRegistrationRestorer(restore RegistrationRestorer) {
+	if restore == nil {
+		profile.restorer.Store(nil)
+		return
+	}
+	profile.restorer.Store(&restore)
 }
 
 func NewProfile(router *csms.Router) (*Profile, error) {
@@ -281,17 +311,49 @@ func (profile *Profile) CallUnpublishFirmware(ctx context.Context, session *csms
 // csms.Call, matching the requireBooted guard every Call<Action> method uses.
 func callBooted[Req, Conf protocol.Payload](profile *Profile, ctx context.Context, session *csms.Session, request Req) (Conf, error) {
 	var zero Conf
-	if err := profile.requireBooted(session); err != nil {
+	if err := profile.requireBooted(ctx, session); err != nil {
 		return zero, err
 	}
 	return csms.Call[Req, Conf](ctx, session, request)
 }
 
-func (profile *Profile) requireBooted(session *csms.Session) error {
-	if !profile.IsBooted(session) {
+// requireBooted refuses a session known to be Pending or Rejected.
+func (profile *Profile) requireBooted(ctx context.Context, session *csms.Session) error {
+	if session == nil {
+		return ErrNotBooted
+	}
+	state, err := profile.registration(ctx, session)
+	if err != nil {
+		return fmt.Errorf("restore registration state: %w", err)
+	}
+	if blocked(state) {
 		return ErrNotBooted
 	}
 	return nil
+}
+
+func blocked(state RegistrationState) bool {
+	return state == RegistrationPending || state == RegistrationRejected
+}
+
+// registration returns session's state, asking the restorer the first time if
+// the session has not booted.
+func (profile *Profile) registration(ctx context.Context, session *csms.Session) (RegistrationState, error) {
+	if value, ok := profile.states.Load(session); ok {
+		return RegistrationState(value.(*sessionState).registration.Load()), nil
+	}
+	restore := profile.restorer.Load()
+	if restore == nil {
+		return RegistrationUnknown, nil
+	}
+	restored, err := (*restore)(ctx, session)
+	if err != nil {
+		return RegistrationUnknown, err
+	}
+	state := profile.stateFor(session)
+	// A BootNotification handled meanwhile is newer than what was restored.
+	state.registration.CompareAndSwap(uint32(RegistrationUnknown), uint32(restored))
+	return RegistrationState(state.registration.Load()), nil
 }
 
 func (profile *Profile) State(session *csms.Session) RegistrationState {
@@ -326,8 +388,12 @@ func (profile *Profile) registrationMiddleware(version protocol.Version, action 
 		return next
 	}
 	return func(ctx context.Context, session *csms.Session, payload json.RawMessage) (any, error) {
-		if !profile.IsBooted(session) {
-			return nil, &csms.CallError{Code: csms.ProtocolError, Description: "charging station has not completed BootNotification", Details: map[string]any{}}
+		state, err := profile.registration(ctx, session)
+		if err != nil {
+			return nil, &csms.CallError{Code: csms.InternalError, Description: "registration state is unavailable", Details: map[string]any{}}
+		}
+		if blocked(state) {
+			return nil, &csms.CallError{Code: csms.ProtocolError, Description: "charging station registration is not accepted", Details: map[string]any{}}
 		}
 		return next(ctx, session, payload)
 	}

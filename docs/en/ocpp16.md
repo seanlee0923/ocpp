@@ -8,8 +8,10 @@ The WebSocket subprotocol is `ocpp1.6`. This project supports only OCPP-J
 `profiles/ocpp16` provides the BootNotification registration gate and
 commonly used Core inbound handlers: Heartbeat, StatusNotification,
 Authorize, StartTransaction, MeterValues, StopTransaction, and
-DataTransfer. Before BootNotification is Accepted, other registered Actions
-are rejected with `ProtocolError`.
+DataTransfer. On a session whose BootNotification was answered with `Pending`
+or `Rejected`, other registered Actions are rejected with `ProtocolError`. A
+reconnected session that sends no BootNotification is let through;
+`SetRegistrationRestorer` applies a stored state to it.
 
 Multiple callbacks that run after the BootNotificationConfirmation write can
 be registered with `HandleBootNotificationAfter`. They run in registration

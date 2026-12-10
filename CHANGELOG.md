@@ -9,6 +9,24 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ## [Unreleased]
 
+### Added
+
+- 각 profile에 `SetRegistrationRestorer` 추가 — BootNotification을 보내지 않은 세션의
+  등록 상태를 애플리케이션이 알려줄 수 있다.
+
+### Fixed
+
+- profile이 재연결한 충전기의 모든 메시지를 `ProtocolError`로 거부하던 문제 수정.
+  OCPP-J는 재연결 시 BootNotification을 다시 보내지 말라고 하는데, 등록 상태가 세션에만
+  있어 CSMS 재시작이나 네트워크 순단 뒤 규정을 지키는 충전기가 동작하지 못했다.
+  ([#3](https://github.com/seanlee0923/ocpp/issues/3))
+
+### Changed
+
+- profile은 이제 BootNotification에 `Pending`이나 `Rejected`로 답한 세션만 차단한다.
+  BootNotification을 아직 보내지 않은 세션은 통과한다. 이전처럼 막으려면
+  `SetRegistrationRestorer`에서 `RegistrationRejected`를 반환한다.
+
 ## [0.4.0] - 2026-12-01
 
 ### Added

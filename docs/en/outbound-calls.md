@@ -95,8 +95,8 @@ same identity between a successful lookup and CALL completion. Treat
 `ErrSessionClosed`, `ErrSessionReplaced`, context timeouts, and
 `*RemoteCallError` as normal operational outcomes. Profile methods also
 enforce their profile policy; for example, OCPP 1.6
-`Profile.CallDataTransfer` returns `ocpp16.ErrNotBooted` before an accepted
-BootNotification.
+`Profile.CallDataTransfer` returns `ocpp16.ErrNotBooted` on a session whose
+BootNotification was answered with `Pending` or `Rejected`.
 
 The complete runnable example starts the OCPP WebSocket server on `:8080`
 and an external HTTP API on `:8081`, then forwards a JSON body as an OCPP 1.6

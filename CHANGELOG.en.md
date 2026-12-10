@@ -9,6 +9,26 @@ the same major version.
 
 ## [Unreleased]
 
+### Added
+
+- Added `SetRegistrationRestorer` to each profile, so an application can supply
+  the registration state of a session that has not sent a BootNotification.
+
+### Fixed
+
+- Profiles no longer reject every message from a reconnected Charging Station
+  with `ProtocolError`. OCPP-J says not to send BootNotification again on
+  reconnect, but the registration state lived only on the session, so
+  conforming stations stopped working after a CSMS restart or a network blip.
+  ([#3](https://github.com/seanlee0923/ocpp/issues/3))
+
+### Changed
+
+- Profiles now block only sessions whose BootNotification they answered with
+  `Pending` or `Rejected`. A session that has not sent one is let through. To
+  keep blocking it, return `RegistrationRejected` from
+  `SetRegistrationRestorer`.
+
 ## [0.4.0] - 2026-12-01
 
 ### Added

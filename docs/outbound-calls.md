@@ -84,8 +84,8 @@ mux.HandleFunc("POST /stations/{cpid}/data-transfer", app.dataTransfer)
 `Session` 조회 성공과 CALL 완료 사이에도 연결은 끊기거나 동일 identity의 새 연결로
 교체될 수 있다. 따라서 `ErrSessionClosed`, `ErrSessionReplaced`, context timeout과
 `*RemoteCallError`는 정상적인 운영 오류로 처리해야 한다. Profile method를 사용하면 해당
-profile의 정책도 적용된다. 예를 들어 OCPP 1.6 `Profile.CallDataTransfer`는 accepted
-BootNotification 이전에 `ocpp16.ErrNotBooted`를 반환한다.
+profile의 정책도 적용된다. 예를 들어 OCPP 1.6 `Profile.CallDataTransfer`는
+BootNotification에 `Pending`이나 `Rejected`로 답한 세션에 `ocpp16.ErrNotBooted`를 반환한다.
 
 OCPP WebSocket 서버(`:8080`)와 외부 HTTP API(`:8081`)를 함께 실행하고 JSON body를
 OCPP 1.6 `DataTransfer`로 전달하는 전체 예제는

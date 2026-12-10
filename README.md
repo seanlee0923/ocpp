@@ -298,8 +298,28 @@ confirmation, err := profile.CallReset(ctx, session, v16.ResetRequest{
 - `CallTriggerMessage`
 
 DataTransfer는 양방향이므로 `HandleDataTransfer`와 `CallDataTransfer`를 모두
-제공합니다. Profile outbound call은 Boot가 완료되지 않은 세션에 `ErrNotBooted`를
-반환합니다.
+제공합니다.
+
+### Boot 등록 상태와 재연결
+
+Profile은 BootNotification에 `Pending`이나 `Rejected`로 답한 세션의 다른 inbound
+Action을 `ProtocolError`로 거부하고, outbound call에는 `ErrNotBooted`를 반환합니다.
+
+재연결한 충전기는 OCPP-J 규정상 BootNotification을 다시 보내지 않으므로, 상태를 모르는
+세션은 기본적으로 통과시킵니다. 저장해 둔 등록 상태를 적용하려면 restorer를 지정합니다.
+
+```go
+profile.SetRegistrationRestorer(func(ctx context.Context, session *csms.Session) (ocpp16.RegistrationState, error) {
+    accepted, err := store.IsAccepted(ctx, session.Identity())
+    if err != nil {
+        return ocpp16.RegistrationUnknown, err // 이 메시지는 거부, 다음 메시지에서 다시 조회
+    }
+    if !accepted {
+        return ocpp16.RegistrationRejected, nil // BootNotification부터 하게 함
+    }
+    return ocpp16.RegistrationAccepted, nil
+})
+```
 
 ## OCPP 2.0.1 Core Profile
 
@@ -330,8 +350,8 @@ Charging Station에서 시작하는 `Heartbeat`, `StatusNotification`, `Authoriz
 있습니다. CSMS에서는 `GetVariables`, `SetVariables`, `GetBaseReport`,
 `RequestStartTransaction`, `RequestStopTransaction`, `Reset`을 typed call로 호출합니다.
 
-Boot가 `Accepted` 상태가 되기 전에는 다른 inbound Action이 `ProtocolError`로
-거부되고 outbound call은 `ocpp201.ErrNotBooted`를 반환합니다.
+등록 상태 처리는 1.6과 같습니다([Boot 등록 상태와 재연결](#boot-등록-상태와-재연결)).
+`Pending`/`Rejected` 세션의 outbound call은 `ocpp201.ErrNotBooted`를 반환합니다.
 
 OCPP 2.1의 `NotifyPeriodicEventStream`은 응답 없는 SEND 메시지입니다. 일반 typed
 handler와 분리된 API로 등록하며 CSMS는 CALLRESULT나 CALLERROR를 보내지 않습니다.

@@ -92,6 +92,10 @@ func TestRegistrationFlowGatesActionsUntilBootAccepted(t *testing.T) {
 		t.Fatal(err)
 	}
 	registerTestHandlers(t, profile, service)
+	// Without a restorer a session that has not booted is let through.
+	profile.SetRegistrationRestorer(func(context.Context, *csms.Session) (RegistrationState, error) {
+		return RegistrationRejected, nil
+	})
 	server, err := csms.New(csms.Config{Router: router, Versions: []protocol.Version{protocol.OCPP16}})
 	if err != nil {
 		t.Fatal(err)

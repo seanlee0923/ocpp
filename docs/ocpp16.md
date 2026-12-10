@@ -7,8 +7,9 @@ SOAP binding은 지원하지 않는다.
 
 `profiles/ocpp16`은 BootNotification registration gate와 Core에서 자주 쓰는 inbound handler를
 제공한다: Heartbeat, StatusNotification, Authorize, StartTransaction, MeterValues,
-StopTransaction, DataTransfer. BootNotification이 Accepted가 되기 전 다른 등록 Action은
-`ProtocolError`로 거부된다.
+StopTransaction, DataTransfer. BootNotification에 `Pending`이나 `Rejected`로 답한 세션의
+다른 등록 Action은 `ProtocolError`로 거부된다. 재연결해서 BootNotification을 보내지 않은
+세션은 통과하며, `SetRegistrationRestorer`로 저장해 둔 상태를 적용할 수 있다.
 
 BootNotificationConfirmation 전송 뒤 실행되는 callback은 `HandleBootNotificationAfter`로
 여러 개 등록할 수 있다. callback은 등록 순서대로 실행되며 각 error/panic은 격리되므로,

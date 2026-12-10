@@ -315,8 +315,30 @@ Provided outbound API:
 - `CallTriggerMessage`
 
 DataTransfer is bidirectional, so both `HandleDataTransfer` and
-`CallDataTransfer` are provided. Profile outbound calls return
-`ErrNotBooted` for a session that has not completed Boot.
+`CallDataTransfer` are provided.
+
+### Boot registration state and reconnects
+
+A profile rejects other inbound Actions with `ProtocolError`, and returns
+`ErrNotBooted` from outbound calls, for a session whose BootNotification it
+answered with `Pending` or `Rejected`.
+
+OCPP-J says a reconnecting Charging Station does not send BootNotification
+again, so a session whose state is unknown is let through by default. To apply
+the registration state you stored, set a restorer.
+
+```go
+profile.SetRegistrationRestorer(func(ctx context.Context, session *csms.Session) (ocpp16.RegistrationState, error) {
+    accepted, err := store.IsAccepted(ctx, session.Identity())
+    if err != nil {
+        return ocpp16.RegistrationUnknown, err // refuse this message, ask again on the next
+    }
+    if !accepted {
+        return ocpp16.RegistrationRejected, nil // it must send BootNotification first
+    }
+    return ocpp16.RegistrationAccepted, nil
+})
+```
 
 ## OCPP 2.0.1 Core Profile
 
@@ -349,8 +371,10 @@ Charging Station, can be registered independently. On the CSMS side,
 `GetVariables`, `SetVariables`, `GetBaseReport`, `RequestStartTransaction`,
 `RequestStopTransaction`, and `Reset` are invoked as typed calls.
 
-Before Boot reaches `Accepted`, other inbound Actions are rejected with
-`ProtocolError` and outbound calls return `ocpp201.ErrNotBooted`.
+Registration state works as in 1.6
+([Boot registration state and reconnects](#boot-registration-state-and-reconnects)).
+Outbound calls on a `Pending` or `Rejected` session return
+`ocpp201.ErrNotBooted`.
 
 OCPP 2.1's `NotifyPeriodicEventStream` is a SEND message with no response.
 It is registered through an API separate from regular typed handlers, and
