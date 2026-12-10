@@ -730,6 +730,11 @@ confirmation, err := station.Call[v16.BootNotificationRequest, v16.BootNotificat
 )
 ```
 
+Zero fields of `ReconnectPolicy` use the defaults (1s first delay, 60s cap,
+multiplier 2). So that Charging Stations do not all return at once after a
+CSMS restart, each delay gets a random addition of up to `RandomRange`
+(default `InitialDelay`); a negative value disables it.
+
 Handlers registered via `station.Handle` survive reconnects. A pending Call
 on a connection that drops fails immediately (no offline queueing). Basic
 Auth/TLS (including mTLS) are configured via `Config.BasicAuth`/

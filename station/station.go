@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"math/rand/v2"
 	"net"
 	"net/http"
 	"net/url"
@@ -81,27 +82,65 @@ type BasicCredentials struct {
 
 // ReconnectPolicy configures exponential backoff between reconnect
 // attempts. A nil ReconnectPolicy on Config disables automatic reconnect:
-// Run returns as soon as the connection drops.
+// Run returns as soon as the connection drops. Zero fields select the
+// defaults, so &ReconnectPolicy{} is a usable policy.
 type ReconnectPolicy struct {
-	InitialDelay time.Duration
-	MaxDelay     time.Duration
-	Multiplier   float64
+	InitialDelay time.Duration // default 1s
+	MaxDelay     time.Duration // default 60s, or InitialDelay if that is longer
+	Multiplier   float64       // default 2; values below 1 are treated as 1
+	// RandomRange is the upper bound of a random duration added to every
+	// delay, so that Charging Stations dropped at the same moment (a CSMS
+	// restart) do not all reconnect at once. OCPP 2.x requires this.
+	// Default: InitialDelay. A negative value disables it.
+	RandomRange time.Duration
 }
 
-func (policy *ReconnectPolicy) delay(attempt int) time.Duration {
-	if policy.InitialDelay <= 0 {
-		return 0
+const (
+	defaultReconnectInitialDelay = time.Second
+	defaultReconnectMaxDelay     = time.Minute
+	defaultReconnectMultiplier   = 2
+)
+
+func (policy ReconnectPolicy) withDefaults() ReconnectPolicy {
+	if policy.InitialDelay == 0 {
+		policy.InitialDelay = defaultReconnectInitialDelay
 	}
-	multiplier := policy.Multiplier
-	if multiplier < 1 {
-		multiplier = 1
+	if policy.MaxDelay == 0 {
+		policy.MaxDelay = max(defaultReconnectMaxDelay, policy.InitialDelay)
 	}
+	switch {
+	case policy.Multiplier == 0:
+		policy.Multiplier = defaultReconnectMultiplier
+	case policy.Multiplier < 1:
+		policy.Multiplier = 1
+	}
+	if policy.RandomRange == 0 {
+		policy.RandomRange = policy.InitialDelay
+	}
+	return policy
+}
+
+// delay returns how long to wait before reconnect attempt number attempt
+// (from 0). The policy must have its defaults applied.
+func (policy ReconnectPolicy) delay(attempt int) time.Duration {
+	delay := policy.backoff(attempt)
+	if policy.RandomRange > 0 {
+		delay += rand.N(policy.RandomRange)
+	}
+	return delay
+}
+
+// backoff is delay without the random part.
+func (policy ReconnectPolicy) backoff(attempt int) time.Duration {
 	delay := float64(policy.InitialDelay)
 	for range attempt {
-		delay *= multiplier
-		if policy.MaxDelay > 0 && delay >= float64(policy.MaxDelay) {
-			return policy.MaxDelay
+		if policy.Multiplier == 1 || delay >= float64(policy.MaxDelay) {
+			break
 		}
+		delay *= policy.Multiplier
+	}
+	if delay >= float64(policy.MaxDelay) {
+		return policy.MaxDelay
 	}
 	return time.Duration(delay)
 }
@@ -623,6 +662,11 @@ func New(config Config) (*Station, error) {
 	readLimit := config.ReadLimit
 	if readLimit == 0 {
 		readLimit = defaultReadLimit
+	}
+	if config.ReconnectPolicy != nil {
+		// A copy, so the caller's struct is neither modified nor read later.
+		policy := config.ReconnectPolicy.withDefaults()
+		config.ReconnectPolicy = &policy
 	}
 	return &Station{
 		config:       config,

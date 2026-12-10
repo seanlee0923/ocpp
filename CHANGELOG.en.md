@@ -18,6 +18,8 @@ the same major version.
   Until now it was answered with `MessageTypeNotSupported`.
 - Added `protocol.DecodeVersion`, which reports a message type the negotiated
   version does not define as an `*UnsupportedMessageTypeError`.
+- Added `station.ReconnectPolicy.RandomRange`, a random addition to every
+  reconnect delay.
 
 ### Fixed
 
@@ -33,6 +35,9 @@ the same major version.
 - An unknown message type no longer disconnects an OCPP 1.6 connection; it is
   ignored, as OCPP-J requires. The same applies to a SEND received on 1.6.
   ([#5](https://github.com/seanlee0923/ocpp/issues/5))
+- A `station.ReconnectPolicy` with a zero `InitialDelay`, such as
+  `&station.ReconnectPolicy{}`, no longer reconnects in a loop with no delay.
+  ([#6](https://github.com/seanlee0923/ocpp/issues/6))
 
 ### Changed
 
@@ -40,6 +45,9 @@ the same major version.
   `Pending` or `Rejected`. A session that has not sent one is let through. To
   keep blocking it, return `RegistrationRejected` from
   `SetRegistrationRestorer`.
+- Zero fields of `station.ReconnectPolicy` select defaults: `InitialDelay` 1s,
+  `MaxDelay` 60s (previously unbounded), `Multiplier` 2 (previously 1), and
+  `RandomRange` equal to `InitialDelay`.
 
 ## [0.4.0] - 2026-12-01
 

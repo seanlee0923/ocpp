@@ -18,6 +18,7 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
   `MessageTypeNotSupported`로 응답했다.
 - `protocol.DecodeVersion` 추가 — 협상한 버전에 없는 MessageType을
   `*UnsupportedMessageTypeError`로 보고한다.
+- `station.ReconnectPolicy.RandomRange` 추가 — 재연결 지연에 임의 시간을 더한다.
 
 ### Fixed
 
@@ -32,12 +33,18 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 - 알 수 없는 MessageType을 받으면 OCPP 1.6 연결을 끊던 문제 수정. OCPP-J 규정대로
   무시한다. 1.6에서 받은 SEND도 같다.
   ([#5](https://github.com/seanlee0923/ocpp/issues/5))
+- `&station.ReconnectPolicy{}`처럼 `InitialDelay`가 0이면 지연 없이 재접속을 반복하던
+  문제 수정.
+  ([#6](https://github.com/seanlee0923/ocpp/issues/6))
 
 ### Changed
 
 - profile은 이제 BootNotification에 `Pending`이나 `Rejected`로 답한 세션만 차단한다.
   BootNotification을 아직 보내지 않은 세션은 통과한다. 이전처럼 막으려면
   `SetRegistrationRestorer`에서 `RegistrationRejected`를 반환한다.
+- `station.ReconnectPolicy`의 0 값 필드가 기본값을 선택한다: `InitialDelay` 1초,
+  `MaxDelay` 60초(이전: 상한 없음), `Multiplier` 2(이전: 1), `RandomRange`는
+  `InitialDelay`.
 
 ## [0.4.0] - 2026-12-01
 

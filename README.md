@@ -677,6 +677,10 @@ confirmation, err := station.Call[v16.BootNotificationRequest, v16.BootNotificat
 )
 ```
 
+`ReconnectPolicy`의 0 값 필드는 기본값(첫 지연 1초, 최대 60초, 배수 2)을 씁니다. CSMS
+재시작 뒤 충전기들이 한꺼번에 몰리지 않도록 매 지연에 `RandomRange`(기본값
+`InitialDelay`) 이하의 임의 시간을 더하며, 음수로 두면 끕니다.
+
 `station.Handle`로 등록한 핸들러는 재연결 이후에도 유지됩니다. 재연결 중 끊긴 연결의
 pending Call은 즉시 실패 처리되며(오프라인 큐잉 없음), Basic Auth/TLS(mTLS 포함)는
 `Config.BasicAuth`/`Config.TLSConfig`로 설정합니다.
