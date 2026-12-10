@@ -59,6 +59,7 @@ type Session struct {
 	cancel            context.CancelCauseFunc
 	handlerSlots      chan struct{}
 	callSlot          chan struct{} // nil when concurrent CALLs are allowed
+	onFrame           func(protocol.Frame)
 	pendingSlots      chan struct{}
 	handlerWG         sync.WaitGroup
 	readDone          chan struct{}
@@ -215,6 +216,12 @@ func (s *Session) resolve(message protocol.Message) bool {
 	return true
 }
 
+func (s *Session) observeFrame(direction protocol.FrameDirection, data []byte) {
+	if s.onFrame != nil {
+		s.onFrame(protocol.Frame{Direction: direction, Data: data})
+	}
+}
+
 // send is the only raw frame write path. Public callers use Call or typed
 // profile methods so outbound CALLs are always registered and correlated.
 func (s *Session) send(ctx context.Context, message protocol.Message) error {
@@ -235,6 +242,8 @@ func (s *Session) send(ctx context.Context, message protocol.Message) error {
 		return ErrSessionClosed
 	default:
 	}
+	// Before the deadline is set, so a slow hook does not eat into it.
+	s.observeFrame(protocol.FrameOutbound, data)
 	deadline, hasDeadline := ctx.Deadline()
 	// Whether the deadline actually handed to the socket is ctx's own, which
 	// decides how to report a timeout from it below.

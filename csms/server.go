@@ -119,9 +119,17 @@ type Config struct {
 	// like a handler: concurrently with the read loop, within
 	// MaxConcurrentHandlers.
 	OnCallResultError func(*Session, protocol.CallResultError)
-	Logger            Logger
-	Metrics           Metrics
-	Security          SecurityConfig
+	// OnFrame observes every WebSocket data message, inbound and outbound,
+	// with its raw bytes, including inbound ones that fail to parse. It is
+	// called synchronously on the path of that message: inbound before it is
+	// processed, outbound just before it is written (so a request is always
+	// observed before its response). It therefore adds to response times, and
+	// anything slow, such as a database write, should be handed to another
+	// goroutine. It may be called concurrently and must not use Call.
+	OnFrame  func(*Session, protocol.Frame)
+	Logger   Logger
+	Metrics  Metrics
+	Security SecurityConfig
 }
 
 type Server struct {
@@ -334,6 +342,18 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if !s.config.AllowConcurrentCalls {
 		session.callSlot = make(chan struct{}, 1)
+	}
+	if onFrame := s.config.OnFrame; onFrame != nil {
+		session.onFrame = func(frame protocol.Frame) {
+			defer func() {
+				if recover() != nil {
+					record := sessionLogRecord(session, LogError, LogFrameHookFailed)
+					record.Reason = "on_frame_panic"
+					s.log(session.Context(), record)
+				}
+			}()
+			onFrame(session, frame)
+		}
 	}
 	session.state.Store(uint32(SessionActive))
 	session.lastReceivedAt.Store(session.connectedAt.UnixNano())
@@ -703,6 +723,7 @@ func (s *Server) readLoop(session *Session) error {
 		if err := session.touchReadDeadline(); err != nil {
 			return err
 		}
+		session.observeFrame(protocol.FrameInbound, data)
 		if messageType != websocket.TextMessage {
 			return fmt.Errorf("OCPP only accepts WebSocket text messages")
 		}

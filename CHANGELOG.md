@@ -11,6 +11,9 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ### Added
 
+- `csms.Config.OnFrame`, `station.Config.OnFrame`, `protocol.Frame` 추가 — 송수신하는
+  모든 메시지의 원문을 관찰한다. 파싱에 실패한 수신 메시지도 포함된다.
+  ([#12](https://github.com/seanlee0923/ocpp/issues/12))
 - `csms.Config.PingInterval`과 `PongTimeout`에 음수를 주면 해당 기능을 끈다. 이전에는
   끌 방법이 없었다. ([#10](https://github.com/seanlee0923/ocpp/issues/10))
 - `csms.Config.AllowConcurrentCalls`, `station.Config.AllowConcurrentCalls` 추가 —

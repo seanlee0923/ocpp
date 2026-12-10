@@ -29,6 +29,7 @@ const (
 	LogSendDropped         LogEvent = "send.dropped"
 	LogMessageIgnored      LogEvent = "message.ignored"
 	LogCallResultError     LogEvent = "call.result_error"
+	LogFrameHookFailed     LogEvent = "frame.hook_failed"
 )
 
 // LogRecord contains protocol metadata only. Payloads, credentials,

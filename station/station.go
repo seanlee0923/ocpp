@@ -236,6 +236,14 @@ type Config struct {
 	// sent. The message's ID is that of the original CALL. It runs like a
 	// handler: concurrently with the read loop, within MaxConcurrentHandlers.
 	OnCallResultError func(*Station, protocol.CallResultError)
+	// OnFrame observes every WebSocket data message, inbound and outbound,
+	// with its raw bytes, including inbound ones that fail to parse. It is
+	// called synchronously on the path of that message: inbound before it is
+	// processed, outbound just before it is written (so a request is always
+	// observed before its response). It therefore adds to response times, and
+	// anything slow, such as a database write, should be handed to another
+	// goroutine. It may be called concurrently and must not use Call.
+	OnFrame           func(*Station, protocol.Frame)
 	UniqueIDGenerator func() string // default uuid.NewString
 }
 
@@ -370,6 +378,7 @@ type stationConn struct {
 	cancel       context.CancelFunc
 	writeMu      sync.Mutex
 	callSlot     chan struct{} // nil when concurrent CALLs are allowed
+	onFrame      func(protocol.Frame)
 	writeTimeout time.Duration
 	pongTimeout  time.Duration
 	pendingMu    sync.Mutex
@@ -563,6 +572,12 @@ func (c *stationConn) resolve(message protocol.Message) {
 	}
 }
 
+func (c *stationConn) observeFrame(direction protocol.FrameDirection, data []byte) {
+	if c.onFrame != nil {
+		c.onFrame(protocol.Frame{Direction: direction, Data: data})
+	}
+}
+
 // send writes message to the wire, bounding the actual WriteMessage call
 // via SetWriteDeadline (ctx's deadline if it has one and it's sooner, else
 // c.writeTimeout) — matching csms.Session.send. A context deadline alone
@@ -588,6 +603,8 @@ func (c *stationConn) send(ctx context.Context, message protocol.Message) error 
 		return ErrNotConnected
 	default:
 	}
+	// Before the deadline is set, so a slow hook does not eat into it.
+	c.observeFrame(protocol.FrameOutbound, data)
 	deadline, hasDeadline := ctx.Deadline()
 	// Whether the deadline actually handed to the socket is ctx's own, which
 	// decides how to report a timeout from it below.
@@ -904,6 +921,12 @@ func (s *Station) dial(ctx context.Context) (*stationConn, error) {
 	}
 	conn.SetReadLimit(s.readLimit)
 	connection := newStationConn(ctx, conn, s.writeTimeout, s.pongTimeout)
+	if onFrame := s.config.OnFrame; onFrame != nil {
+		connection.onFrame = func(frame protocol.Frame) {
+			defer func() { _ = recover() }()
+			onFrame(s, frame)
+		}
+	}
 	if !s.config.AllowConcurrentCalls {
 		connection.callSlot = make(chan struct{}, 1)
 	}
@@ -961,6 +984,7 @@ func (s *Station) readLoop(conn *stationConn) error {
 		if err := conn.touchReadDeadline(); err != nil {
 			return err
 		}
+		conn.observeFrame(protocol.FrameInbound, data)
 		if messageType != websocket.TextMessage {
 			return fmt.Errorf("OCPP only accepts WebSocket text messages")
 		}

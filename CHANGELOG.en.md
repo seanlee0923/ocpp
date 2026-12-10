@@ -11,6 +11,9 @@ the same major version.
 
 ### Added
 
+- Added `csms.Config.OnFrame`, `station.Config.OnFrame`, and `protocol.Frame`,
+  which observe the raw content of every message sent and received, including
+  inbound ones that fail to parse. ([#12](https://github.com/seanlee0923/ocpp/issues/12))
 - A negative `csms.Config.PingInterval` or `PongTimeout` now disables it. There
   was previously no way to turn them off. ([#10](https://github.com/seanlee0923/ocpp/issues/10))
 - Added `csms.Config.AllowConcurrentCalls` and

@@ -24,6 +24,7 @@ OCPP 1.6, 2.0.1, 2.1을 처리하며 공식 JSON Schema 기반 메시지 타입�
 - Security Profile 0, 1, 2, 3 handshake 정책
 - Ping/Pong, idle timeout, graceful shutdown, handler backpressure
 - 기본 Unique ID generator와 사용자 generator 주입
+- 송수신 메시지 원문을 기록하는 `OnFrame` 훅
 - `station` 패키지: 재연결/backoff을 갖춘 typed Charging Station 클라이언트
 
 ## 요구 사항

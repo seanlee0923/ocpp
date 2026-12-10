@@ -30,6 +30,31 @@ callback 수와 callback 내부의 순차 CALL 수도 작게 유지한다. 긴 �
 queue로 넘긴다. 슬롯이 오래 점유되면 같은 세션의 Boot 직후 StatusNotification/Heartbeat가
 지연되고 `MaxQueuedHandlers`가 가득 찰 수 있다.
 
+## 원시 메시지 기록
+
+`Config.OnFrame`은 송수신하는 모든 메시지의 원문을 넘긴다. 파싱에 실패한 수신 메시지도
+포함되므로 충전기와의 interop 문제를 추적할 때 쓴다. `Logger`와 달리 payload가 그대로
+들어 있어 idToken 같은 민감 정보를 저장·마스킹할 책임은 애플리케이션에 있다.
+
+훅은 메시지를 처리하는 자리에서 동기로 호출되므로 응답 시간에 포함된다. 저장이 느릴 수
+있으면 queue에 넣고 바로 반환한다.
+
+```go
+frames := make(chan entry, 10000)
+go store(frames)
+
+server, err := csms.New(csms.Config{
+    OnFrame: func(session *csms.Session, frame protocol.Frame) {
+        select {
+        case frames <- entry{session.Identity(), frame.Direction, frame.Data}:
+        default: // 가득 차면 버린다. 유실이 안 되면 여기서 기다리게 한다.
+        }
+    },
+})
+```
+
+`station.Config.OnFrame`도 같다.
+
 ## Proxy와 TLS
 
 TLS를 reverse proxy에서 종료한다면 현재 core는 proxy header를 인증된 client certificate로

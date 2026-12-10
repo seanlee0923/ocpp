@@ -24,6 +24,7 @@ The module path is `github.com/seanlee0923/ocpp`.
 - Security Profile 0, 1, 2, 3 handshake policies
 - Ping/Pong, idle timeout, graceful shutdown, handler backpressure
 - Default unique ID generator with support for injecting a custom one
+- `OnFrame` hook for recording raw messages in both directions
 - `station` package: a typed Charging Station client with reconnect/backoff
 
 ## Requirements

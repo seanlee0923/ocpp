@@ -34,6 +34,33 @@ CALL count small; send long work to a bounded worker queue. Holding the slot
 too long can delay the same station's post-Boot StatusNotification/Heartbeat
 and eventually fill `MaxQueuedHandlers`.
 
+## Recording raw messages
+
+`Config.OnFrame` receives the raw content of every message sent and received,
+including inbound ones that fail to parse, which is what you need to track down
+interoperability problems with a charger. Unlike `Logger` it includes the
+payload, so storing or masking sensitive data such as idTokens is the
+application's responsibility.
+
+The hook runs synchronously where the message is handled, so it counts toward
+response times. If storing can be slow, queue the frame and return.
+
+```go
+frames := make(chan entry, 10000)
+go store(frames)
+
+server, err := csms.New(csms.Config{
+    OnFrame: func(session *csms.Session, frame protocol.Frame) {
+        select {
+        case frames <- entry{session.Identity(), frame.Direction, frame.Data}:
+        default: // Dropped when full. Block here instead if loss is unacceptable.
+        }
+    },
+})
+```
+
+`station.Config.OnFrame` works the same way.
+
 ## Proxy and TLS
 
 If TLS is terminated at a reverse proxy, the current core does not
