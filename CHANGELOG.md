@@ -41,6 +41,10 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ### Changed
 
+- `go.mod`의 최소 Go 버전을 1.26.11에서 1.26.0으로 낮추고 `toolchain go1.26.11`로
+  분리했다. 라이브러리를 쓰는 쪽이 특정 패치 버전을 강제받지 않는다. 표준 라이브러리
+  보안 수정은 사용하는 쪽의 toolchain에 달려 있으므로 1.26.11 이상을 권장한다.
+  ([#11](https://github.com/seanlee0923/ocpp/issues/11))
 - `csms.Call`과 `station.Call`은 연결당 CALL을 하나씩 보낸다. OCPP-J는 앞의 CALL이
   응답을 받거나 timeout되기 전에 다음 CALL을 보내지 말라고 한다(2.0.1/2.1은 SHALL NOT).
   뒤의 호출은 차례를 기다리며 그 시간도 context deadline에 포함된다.

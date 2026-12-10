@@ -44,6 +44,10 @@ the same major version.
 
 ### Changed
 
+- Lowered the minimum Go version in `go.mod` from 1.26.11 to 1.26.0, with
+  `toolchain go1.26.11` kept separately, so consumers are not forced onto a
+  patch release. Standard library security fixes depend on your own toolchain,
+  so 1.26.11 or later is recommended. ([#11](https://github.com/seanlee0923/ocpp/issues/11))
 - `csms.Call` and `station.Call` send one CALL at a time per connection. OCPP-J
   says not to send a CALL until the previous one is answered or has timed out
   (SHALL NOT in 2.0.1 and 2.1). Later calls wait their turn, and the wait counts
