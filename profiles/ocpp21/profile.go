@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"sync"
 	"sync/atomic"
 
@@ -14,8 +13,8 @@ import (
 	"github.com/seanlee0923/ocpp/v21"
 )
 
-// ErrNotBooted is returned by outbound calls on a session whose registration
-// is Pending or Rejected.
+// ErrNotBooted is returned by outbound calls the session's registration does
+// not permit: every call when Rejected, remote start and stop when Pending.
 var ErrNotBooted = errors.New("OCPP 2.1 session registration is not accepted")
 
 type RegistrationState uint32
@@ -66,12 +65,19 @@ type sessionState struct {
 	// restoreMu makes simultaneous messages wait for one restorer call.
 	restoreMu sync.Mutex
 	restored  bool // guarded by restoreMu
+
+	// requested counts, per action, the outstanding permissions to receive it
+	// while Pending.
+	requestedMu sync.Mutex
+	requested   map[string]int
 }
 
 type Profile struct {
 	router   *csms.Router
 	states   sync.Map // map[*csms.Session]*sessionState
 	restorer atomic.Pointer[RegistrationRestorer]
+
+	allowAllPending atomic.Bool
 }
 
 // SetRegistrationRestorer supplies the registration state of sessions that
@@ -80,7 +86,7 @@ type Profile struct {
 //
 // A Charging Station that reconnects does not send BootNotification again
 // (OCPP-J "Reconnecting"), so by default the profile does not know its state
-// and lets its messages through; it only blocks a session it has itself
+// and lets its messages through; it only restricts a session it has itself
 // answered with Pending or Rejected. With a restorer, return
 // RegistrationRejected for a Charging Station that must boot first, or
 // RegistrationUnknown to let it through.
@@ -221,9 +227,6 @@ func (profile *Profile) CallGetVariables(ctx context.Context, session *csms.Sess
 func (profile *Profile) CallSetVariables(ctx context.Context, session *csms.Session, request v21.SetVariablesRequest) (v21.SetVariablesConfirmation, error) {
 	return callBooted[v21.SetVariablesRequest, v21.SetVariablesConfirmation](profile, ctx, session, request)
 }
-func (profile *Profile) CallGetBaseReport(ctx context.Context, session *csms.Session, request v21.GetBaseReportRequest) (v21.GetBaseReportConfirmation, error) {
-	return callBooted[v21.GetBaseReportRequest, v21.GetBaseReportConfirmation](profile, ctx, session, request)
-}
 func (profile *Profile) CallRequestStartTransaction(ctx context.Context, session *csms.Session, request v21.RequestStartTransactionRequest) (v21.RequestStartTransactionConfirmation, error) {
 	return callBooted[v21.RequestStartTransactionRequest, v21.RequestStartTransactionConfirmation](profile, ctx, session, request)
 }
@@ -312,33 +315,14 @@ func (profile *Profile) CallUnpublishFirmware(ctx context.Context, session *csms
 	return callBooted[v21.UnpublishFirmwareRequest, v21.UnpublishFirmwareConfirmation](profile, ctx, session, request)
 }
 
-// callBooted requires an accepted BootNotification before delegating to
-// csms.Call, matching the requireBooted guard every Call<Action> method uses.
+// callBooted delegates to csms.Call if the session's registration permits
+// the request. Every Call<Action> method goes through it or callRequesting.
 func callBooted[Req, Conf protocol.Payload](profile *Profile, ctx context.Context, session *csms.Session, request Req) (Conf, error) {
 	var zero Conf
-	if err := profile.requireBooted(ctx, session); err != nil {
+	if err := profile.requireCallable(ctx, session, request.ActionName()); err != nil {
 		return zero, err
 	}
 	return csms.Call[Req, Conf](ctx, session, request)
-}
-
-// requireBooted refuses a session known to be Pending or Rejected.
-func (profile *Profile) requireBooted(ctx context.Context, session *csms.Session) error {
-	if session == nil {
-		return ErrNotBooted
-	}
-	state, err := profile.registration(ctx, session)
-	if err != nil {
-		return fmt.Errorf("restore registration state: %w", err)
-	}
-	if blocked(state) {
-		return ErrNotBooted
-	}
-	return nil
-}
-
-func blocked(state RegistrationState) bool {
-	return state == RegistrationPending || state == RegistrationRejected
 }
 
 // registration returns session's state, asking the restorer the first time if
@@ -399,8 +383,8 @@ func (profile *Profile) registrationMiddleware(version protocol.Version, action 
 		if err != nil {
 			return nil, &csms.CallError{Code: csms.InternalError, Description: "registration state is unavailable", Details: map[string]any{}}
 		}
-		if blocked(state) {
-			return nil, &csms.CallError{Code: csms.ProtocolError, Description: "charging station registration is not accepted", Details: map[string]any{}}
+		if !profile.admits(session, state, action) {
+			return nil, &csms.CallError{Code: csms.SecurityError, Description: "charging station registration is not accepted", Details: map[string]any{}}
 		}
 		return next(ctx, session, payload)
 	}

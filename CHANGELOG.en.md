@@ -11,6 +11,10 @@ the same major version.
 
 ### Added
 
+- Added `AllowAllWhilePending` to each profile, which accepts every inbound
+  message while `Pending`.
+- Added `CallTriggerMessage` and `CallGetReport` to the OCPP 2.0.1 and 2.1
+  profiles.
 - A `station.Station` can `Run` again after `Stop`; its handlers are kept.
 - Added `station.Station.Reconnect`, `SetURL`, `SetBasicAuth`, `SetTLSConfig`,
   and `SetKeepalive`, which change the server URL, password, TLS and keepalive
@@ -20,9 +24,20 @@ the same major version.
 
 ### Fixed
 
+- While `Pending`, profiles blocked every CSMS call with `ErrNotBooted` and
+  rejected even messages the CSMS had asked for. As the specification allows,
+  configuration and other calls can now be sent (only remote start and stop
+  cannot), and messages requested with `TriggerMessage`, `GetBaseReport`, or
+  `GetReport` are accepted. ([#23](https://github.com/seanlee0923/ocpp/issues/23))
 - Without a `ReconnectPolicy`, `Run` returned a socket error instead of
   `ErrStopped` or the context error when `Stop` or cancellation came during a
   dial.
+
+### Changed
+
+- The OCPP 2.0.1 and 2.1 profiles reject messages from a station that is not
+  accepted with `SecurityError`, as the specification requires, instead of
+  `ProtocolError`. 1.6 is unchanged.
 
 ## [0.5.1] - 2026-12-10
 

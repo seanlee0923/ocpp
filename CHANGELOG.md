@@ -11,6 +11,8 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ### Added
 
+- 각 profile에 `AllowAllWhilePending` 추가 — `Pending` 상태의 inbound 메시지를 모두 받는다.
+- OCPP 2.0.1/2.1 profile에 `CallTriggerMessage`, `CallGetReport` 추가.
 - `station.Station`을 `Stop` 뒤에 다시 `Run`할 수 있다. 등록한 핸들러는 유지된다.
 - `station.Station.Reconnect`, `SetURL`, `SetBasicAuth`, `SetTLSConfig`, `SetKeepalive` 추가 —
   객체를 새로 만들지 않고 서버 주소, 비밀번호, TLS, keepalive를 바꾼다.
@@ -19,8 +21,17 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ### Fixed
 
+- profile이 `Pending` 상태에서 CSMS의 모든 call을 `ErrNotBooted`로 막고, CSMS가 요청한
+  메시지까지 거부하던 문제 수정. 스펙대로 설정 조회·변경 등은 보낼 수 있고(원격
+  시작·정지만 불가), `TriggerMessage`/`GetBaseReport`/`GetReport`로 요청한 메시지를
+  받는다. ([#23](https://github.com/seanlee0923/ocpp/issues/23))
 - 접속 중에 `Stop`이나 context 취소가 일어나면 `ReconnectPolicy`가 없을 때 `Run`이
   `ErrStopped`나 context 에러 대신 소켓 에러를 반환하던 문제 수정.
+
+### Changed
+
+- OCPP 2.0.1/2.1 profile이 등록되지 않은 충전소의 메시지를 거부할 때 `ProtocolError`
+  대신 스펙이 정한 `SecurityError`를 보낸다. 1.6은 그대로다.
 
 ## [0.5.1] - 2026-12-10
 

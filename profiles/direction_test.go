@@ -32,7 +32,7 @@ func TestProfileWrapperDirections(t *testing.T) {
 		{
 			name: "OCPP 2.0.1", profile: (*ocpp201.Profile)(nil),
 			inbound:  []string{"Authorize", "BootNotification", "Heartbeat", "MeterValues", "NotifyReport", "StatusNotification", "TransactionEvent"},
-			outbound: []string{"GetBaseReport", "GetVariables", "RequestStartTransaction", "RequestStopTransaction", "Reset", "SetVariables"},
+			outbound: []string{"GetBaseReport", "GetReport", "GetVariables", "RequestStartTransaction", "RequestStopTransaction", "Reset", "SetVariables", "TriggerMessage"},
 		},
 		{
 			name: "OCPP 2.1", profile: (*ocpp21.Profile)(nil),
@@ -47,7 +47,7 @@ func TestProfileWrapperDirections(t *testing.T) {
 			outbound: []string{
 				"AFRRSignal", "AdjustPeriodicEventStream", "CertificateSigned", "ChangeTransactionTariff", "ClearChargingProfile",
 				"ClearDERControl", "ClearTariffs", "CostUpdated", "DeleteCertificate", "GetBaseReport", "GetChargingProfiles",
-				"GetDERControl", "GetInstalledCertificateIds", "GetPeriodicEventStream", "GetTariffs", "GetVariables",
+				"GetDERControl", "GetInstalledCertificateIds", "GetPeriodicEventStream", "GetReport", "GetTariffs", "GetVariables", "TriggerMessage",
 				"InstallCertificate", "NotifyAllowedEnergyTransfer", "NotifyWebPaymentStarted", "PublishFirmware", "RequestBatterySwap",
 				"RequestStartTransaction", "RequestStopTransaction", "Reset", "SetChargingProfile", "SetDefaultTariff", "SetDERControl",
 				"SetVariables", "UnpublishFirmware", "UpdateDynamicSchedule", "UpdateFirmware", "UsePriorityCharging",

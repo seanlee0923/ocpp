@@ -322,9 +322,28 @@ DataTransfer is bidirectional, so both `HandleDataTransfer` and
 
 ### Boot registration state and reconnects
 
-A profile rejects other inbound Actions with `ProtocolError`, and returns
-`ErrNotBooted` from outbound calls, for a session whose BootNotification it
-answered with `Pending` or `Rejected`.
+A profile applies the specification's restrictions according to how it
+answered BootNotification.
+
+| State | CSMS → station (`Call...`) | Station → CSMS |
+|---|---|---|
+| `Accepted` | all allowed | all handled |
+| `Pending` | only remote start and stop return `ErrNotBooted` | only messages the CSMS asked for |
+| `Rejected` | all return `ErrNotBooted` | all rejected |
+
+While `Pending`, "asked for" means requested through the profile's
+`CallTriggerMessage` (the requested message), or on 2.0.1/2.1
+`CallGetBaseReport`/`CallGetReport` (`NotifyReport`). Rejections are
+`ProtocolError` on 1.6 and, as the specification requires, `SecurityError` on
+2.0.1/2.1. BootNotification is always handled.
+
+A profile cannot see requests sent with `csms.Call`. If you send them that way,
+or want your own rule, accept everything while `Pending` and decide in your
+handlers using `profile.State(session)`.
+
+```go
+profile.AllowAllWhilePending(true)
+```
 
 OCPP-J says a reconnecting Charging Station does not send BootNotification
 again, so a session whose state is unknown is let through by default. To apply
