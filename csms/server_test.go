@@ -99,7 +99,7 @@ func TestServerRejectsSendOnPre21Connections(t *testing.T) {
 			t.Fatal(err)
 		}
 		callError, ok := decoded.(protocol.CallError)
-		if !ok || callError.ID != "send-1" || callError.Code != string(MessageTypeNotSupported) {
+		if !ok || callError.ID != "send-1" || callError.Code != MessageTypeNotSupported {
 			t.Fatalf("response = %#v, want MessageTypeNotSupported CALLERROR", decoded)
 		}
 	})
@@ -128,7 +128,7 @@ func TestServerReturnsMessageTypeNotSupportedForUnknown20xMessage(t *testing.T) 
 				t.Fatal(err)
 			}
 			callError, ok := decoded.(protocol.CallError)
-			if !ok || callError.ID != "future-1" || callError.Code != string(MessageTypeNotSupported) {
+			if !ok || callError.ID != "future-1" || callError.Code != MessageTypeNotSupported {
 				t.Fatalf("response = %#v, want MessageTypeNotSupported CALLERROR", decoded)
 			}
 		})
@@ -177,7 +177,7 @@ func TestServerWritesClassifiedConstraintCallErrors(t *testing.T) {
 		if !ok {
 			t.Fatalf("response = %T, want CALLERROR", decoded)
 		}
-		if callError.ID != test.id || callError.Code != string(test.code) {
+		if callError.ID != test.id || callError.Code != test.code {
 			t.Fatalf("CALLERROR = %#v, want id=%q code=%q", callError, test.id, test.code)
 		}
 	}
@@ -214,7 +214,7 @@ func TestServerRejectsInvalidAuthorizeEnumBeforeHandler(t *testing.T) {
 		t.Fatal(err)
 	}
 	callError, ok := decoded.(protocol.CallError)
-	if !ok || callError.ID != "authorize-invalid" || callError.Code != string(PropertyConstraintViolation) {
+	if !ok || callError.ID != "authorize-invalid" || callError.Code != PropertyConstraintViolation {
 		t.Fatalf("response = %#v, want PropertyConstraintViolation CALLERROR", decoded)
 	}
 	if called {
@@ -240,11 +240,12 @@ func TestServerNormalizesApplicationCallErrors(t *testing.T) {
 	defer conn.Close()
 
 	for _, test := range []struct {
-		id, action, code string
+		id, action       string
+		code             ErrorCode
 		descriptionRunes int
 	}{
-		{"invalid", "InvalidCode", string(InternalError), len([]rune("internal error"))},
-		{"long", "LongDescription", string(GenericError), protocol.MaxErrorDescriptionLength},
+		{"invalid", "InvalidCode", InternalError, len([]rune("internal error"))},
+		{"long", "LongDescription", GenericError, protocol.MaxErrorDescriptionLength},
 	} {
 		message := `[2,"` + test.id + `","` + test.action + `",{}]`
 		if err := conn.WriteMessage(websocket.TextMessage, []byte(message)); err != nil {

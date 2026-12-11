@@ -107,7 +107,7 @@ func (CallResult) ocppMessage()          {}
 
 type CallError struct {
 	ID          string
-	Code        string
+	Code        ErrorCode
 	Description string
 	Details     json.RawMessage
 }
@@ -121,7 +121,7 @@ func (CallError) ocppMessage()          {}
 // answered.
 type CallResultError struct {
 	ID          string
-	Code        string
+	Code        ErrorCode
 	Description string
 	Details     json.RawMessage
 }
@@ -237,7 +237,7 @@ func decodeError(name string, fields []json.RawMessage) (Message, error) {
 	if json.Unmarshal(fields[1], &id) != nil || !validLength(id, MaxUniqueIDLength) || json.Unmarshal(fields[2], &code) != nil || !validLength(code, MaxErrorCodeLength) || json.Unmarshal(fields[3], &description) != nil || utf8.RuneCountInString(description) > MaxErrorDescriptionLength || !isObject(fields[4]) {
 		return nil, fmt.Errorf("%w: invalid %s", ErrInvalidMessage, name)
 	}
-	return CallError{ID: id, Code: code, Description: description, Details: fields[4]}, nil
+	return CallError{ID: id, Code: ErrorCode(code), Description: description, Details: fields[4]}, nil
 }
 
 func unsupportedMessageType(messageType MessageTypeID, fields []json.RawMessage) error {
@@ -269,12 +269,12 @@ func Encode(message Message) ([]byte, error) {
 		}
 		return json.Marshal([]any{CallResultType, m.ID, normalizedObject(m.Payload)})
 	case CallError:
-		if !validLength(m.ID, MaxUniqueIDLength) || !validLength(m.Code, MaxErrorCodeLength) || utf8.RuneCountInString(m.Description) > MaxErrorDescriptionLength || !isObject(normalizedObject(m.Details)) {
+		if !validLength(m.ID, MaxUniqueIDLength) || !validLength(string(m.Code), MaxErrorCodeLength) || utf8.RuneCountInString(m.Description) > MaxErrorDescriptionLength || !isObject(normalizedObject(m.Details)) {
 			return nil, fmt.Errorf("%w: invalid CALLERROR", ErrInvalidMessage)
 		}
 		return json.Marshal([]any{CallErrorType, m.ID, m.Code, m.Description, normalizedObject(m.Details)})
 	case CallResultError:
-		if !validLength(m.ID, MaxUniqueIDLength) || !validLength(m.Code, MaxErrorCodeLength) || utf8.RuneCountInString(m.Description) > MaxErrorDescriptionLength || !isObject(normalizedObject(m.Details)) {
+		if !validLength(m.ID, MaxUniqueIDLength) || !validLength(string(m.Code), MaxErrorCodeLength) || utf8.RuneCountInString(m.Description) > MaxErrorDescriptionLength || !isObject(normalizedObject(m.Details)) {
 			return nil, fmt.Errorf("%w: invalid CALLRESULTERROR", ErrInvalidMessage)
 		}
 		return json.Marshal([]any{CallResultErrorType, m.ID, m.Code, m.Description, normalizedObject(m.Details)})

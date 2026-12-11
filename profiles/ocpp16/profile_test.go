@@ -106,21 +106,21 @@ func TestRegistrationFlowGatesActionsUntilBootAccepted(t *testing.T) {
 	defer conn.Close()
 
 	sendCall(t, conn, "1", v16.HeartbeatRequest{})
-	if callError := readMessage(t, conn).(protocol.CallError); callError.Code != string(csms.ProtocolError) {
+	if callError := readMessage(t, conn).(protocol.CallError); callError.Code != csms.ProtocolError {
 		t.Fatalf("CALLERROR code = %q", callError.Code)
 	}
 	if service.heartbeats.Load() != 0 {
 		t.Fatal("Heartbeat service ran before boot acceptance")
 	}
 	sendCall(t, conn, "authorize-before-boot", v16.AuthorizeRequest{IDTag: "TAG-001"})
-	if callError := readMessage(t, conn).(protocol.CallError); callError.Code != string(csms.ProtocolError) {
+	if callError := readMessage(t, conn).(protocol.CallError); callError.Code != csms.ProtocolError {
 		t.Fatalf("Authorize CALLERROR code = %q", callError.Code)
 	}
 	if service.authorizes.Load() != 0 {
 		t.Fatal("Authorize handler ran before boot acceptance")
 	}
 	sendCall(t, conn, "start-before-boot", startTransactionRequest())
-	if callError := readMessage(t, conn).(protocol.CallError); callError.Code != string(csms.ProtocolError) {
+	if callError := readMessage(t, conn).(protocol.CallError); callError.Code != csms.ProtocolError {
 		t.Fatalf("StartTransaction CALLERROR code = %q", callError.Code)
 	}
 	if service.starts.Load() != 0 {

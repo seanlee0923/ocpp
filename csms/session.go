@@ -211,7 +211,7 @@ func (s *Session) resolve(message protocol.Message) bool {
 		response <- callOutcome{result: &value}
 	case protocol.CallError:
 		response <- callOutcome{err: &RemoteCallError{
-			Code: ErrorCode(value.Code), Description: value.Description, Details: value.Details,
+			Code: value.Code, Description: value.Description, Details: value.Details,
 		}}
 	default:
 		response <- callOutcome{err: fmt.Errorf("unexpected OCPP response type %d", message.Type())}

@@ -112,7 +112,7 @@ func TestEncodeRejectsInvalidMessages(t *testing.T) {
 		{"CallResult empty ID", CallResult{ID: "", Payload: json.RawMessage(`{}`)}},
 		{"CallResult non-object payload", CallResult{ID: "abc", Payload: json.RawMessage(`null`)}},
 		{"CallError empty ID", CallError{ID: "", Code: "NotImplemented", Description: "x"}},
-		{"CallError overlong code", CallError{ID: "abc", Code: overlong(MaxErrorCodeLength + 1), Description: "x"}},
+		{"CallError overlong code", CallError{ID: "abc", Code: ErrorCode(overlong(MaxErrorCodeLength + 1)), Description: "x"}},
 		{"CallError overlong description", CallError{ID: "abc", Code: "NotImplemented", Description: overlong(MaxErrorDescriptionLength + 1)}},
 		{"CallError non-object details", CallError{ID: "abc", Code: "NotImplemented", Description: "x", Details: json.RawMessage(`[1]`)}},
 	}

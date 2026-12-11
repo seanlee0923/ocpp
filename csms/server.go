@@ -785,7 +785,7 @@ func (s *Server) ignoreMessage(session *Session, unsupported *protocol.Unsupport
 		return
 	}
 	_ = session.send(session.Context(), protocol.CallError{
-		ID: unsupported.ID, Code: string(MessageTypeNotSupported),
+		ID: unsupported.ID, Code: MessageTypeNotSupported,
 		Description: "message type is not supported", Details: json.RawMessage(`{}`),
 	})
 }
@@ -804,7 +804,7 @@ func (s *Server) ignoreInvalidMessage(session *Session, data []byte) {
 // returns an error only when the session is closing.
 func (s *Server) receiveCallResultError(session *Session, message protocol.CallResultError) error {
 	record := sessionLogRecord(session, LogWarn, LogCallResultError)
-	record.MessageType, record.MessageID, record.ErrorCode = protocol.CallResultErrorType, message.ID, ErrorCode(message.Code)
+	record.MessageType, record.MessageID, record.ErrorCode = protocol.CallResultErrorType, message.ID, message.Code
 	s.log(session.Context(), record)
 	if s.config.OnCallResultError == nil {
 		return nil
@@ -842,7 +842,7 @@ func (s *Server) rejectQueuedCall(session *Session, call protocol.Call) {
 		MessageType: protocol.CallType, Action: call.Action, ErrorCode: GenericError,
 	})
 	_ = session.send(session.Context(), protocol.CallError{
-		ID: call.ID, Code: string(GenericError), Description: "too many pending calls", Details: json.RawMessage(`{}`),
+		ID: call.ID, Code: GenericError, Description: "too many pending calls", Details: json.RawMessage(`{}`),
 	})
 }
 
@@ -912,7 +912,7 @@ func (s *Server) handleCall(ctx context.Context, session *Session, call protocol
 			metric.Type, metric.Duration, metric.ErrorCode = MetricCallRejected, time.Since(start), InternalError
 			session.recordMetric(metric)
 			_ = session.send(ctx, protocol.CallError{
-				ID: call.ID, Code: string(InternalError), Description: "internal error", Details: json.RawMessage(`{}`),
+				ID: call.ID, Code: InternalError, Description: "internal error", Details: json.RawMessage(`{}`),
 			})
 		}
 	}()
@@ -925,7 +925,7 @@ func (s *Server) handleCall(ctx context.Context, session *Session, call protocol
 		s.log(ctx, record)
 		metric.Type, metric.Duration, metric.ErrorCode = MetricCallRejected, time.Since(start), NotImplemented
 		session.recordMetric(metric)
-		_ = session.send(ctx, protocol.CallError{ID: call.ID, Code: string(NotImplemented), Description: "action is not registered"})
+		_ = session.send(ctx, protocol.CallError{ID: call.ID, Code: NotImplemented, Description: "action is not registered"})
 		return
 	}
 	response, err := handler(ctx, session, call.Payload)
@@ -942,7 +942,7 @@ func (s *Server) handleCall(ctx context.Context, session *Session, call protocol
 			// the connection itself is what's broken, this send fails too
 			// and is ignored, same as the other CALLERROR sends below.
 			_ = session.send(ctx, protocol.CallError{
-				ID: call.ID, Code: string(InternalError), Description: "internal error", Details: json.RawMessage(`{}`),
+				ID: call.ID, Code: InternalError, Description: "internal error", Details: json.RawMessage(`{}`),
 			})
 			return
 		}
@@ -966,7 +966,7 @@ func (s *Server) handleCall(ctx context.Context, session *Session, call protocol
 	s.log(ctx, record)
 	metric.Type, metric.Duration, metric.ErrorCode = MetricCallRejected, time.Since(start), callError.Code
 	session.recordMetric(metric)
-	_ = session.send(ctx, protocol.CallError{ID: call.ID, Code: string(callError.Code), Description: description, Details: raw})
+	_ = session.send(ctx, protocol.CallError{ID: call.ID, Code: callError.Code, Description: description, Details: raw})
 }
 
 func (s *Server) runAfterHandlers(session *Session, call protocol.Call, response any) {

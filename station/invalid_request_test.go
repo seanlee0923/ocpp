@@ -91,7 +91,7 @@ func TestStationReportsHowARequestIsInvalid(t *testing.T) {
 				t.Fatal(err)
 			}
 			callError, ok := message.(protocol.CallError)
-			if !ok || callError.Code != string(test.code) {
+			if !ok || callError.Code != test.code {
 				t.Fatalf("response = %s, want CALLERROR %s", data, test.code)
 			}
 		})

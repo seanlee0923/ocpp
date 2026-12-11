@@ -118,7 +118,7 @@ func (s *Station) resolve(message protocol.Message) bool {
 	case protocol.CallResult:
 		response <- callOutcome{payload: value.Payload}
 	case protocol.CallError:
-		response <- callOutcome{err: &RemoteCallError{Code: value.Code, Description: value.Description, Details: value.Details}}
+		response <- callOutcome{err: &RemoteCallError{Code: string(value.Code), Description: value.Description, Details: value.Details}}
 	default:
 		response <- callOutcome{err: fmt.Errorf("stationtest: unexpected response type %d", message.Type())}
 	}
@@ -199,7 +199,7 @@ func (s *Station) dispatch(call protocol.Call) {
 				if details == nil {
 					details = json.RawMessage(`{}`)
 				}
-				_ = s.send(protocol.CallError{ID: call.ID, Code: callErr.Code, Description: callErr.Description, Details: details})
+				_ = s.send(protocol.CallError{ID: call.ID, Code: protocol.ErrorCode(callErr.Code), Description: callErr.Description, Details: details})
 				return
 			}
 			_ = s.send(protocol.CallError{ID: call.ID, Code: "InternalError", Description: err.Error(), Details: json.RawMessage(`{}`)})

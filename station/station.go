@@ -353,7 +353,7 @@ func normalizeCallError(version protocol.Version, callError *CallError) protocol
 		}
 	}
 	return protocol.CallError{
-		Code:        string(code),
+		Code:        code,
 		Description: truncateRunes(callError.Description, protocol.MaxErrorDescriptionLength),
 		Details:     details,
 	}
@@ -617,7 +617,7 @@ func (c *stationConn) resolve(message protocol.Message) {
 	case protocol.CallResult:
 		response <- callOutcome{payload: value.Payload}
 	case protocol.CallError:
-		response <- callOutcome{err: &RemoteCallError{Code: protocol.ErrorCode(value.Code), Description: value.Description, Details: value.Details}}
+		response <- callOutcome{err: &RemoteCallError{Code: value.Code, Description: value.Description, Details: value.Details}}
 	default:
 		response <- callOutcome{err: fmt.Errorf("station: unexpected response type %d", message.Type())}
 	}

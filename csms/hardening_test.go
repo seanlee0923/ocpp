@@ -399,7 +399,7 @@ func TestHandlerPanicReturnsInternalErrorAndKeepsSessionAlive(t *testing.T) {
 		t.Fatal(err)
 	}
 	callError, ok := message.(protocol.CallError)
-	if !ok || callError.Code != string(InternalError) {
+	if !ok || callError.Code != InternalError {
 		t.Fatalf("panic response = %#v", message)
 	}
 	if err := conn.WriteMessage(websocket.TextMessage, []byte(`[2,"alive-1","Heartbeat",{}]`)); err != nil {

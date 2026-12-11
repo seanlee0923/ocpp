@@ -32,6 +32,10 @@ the same major version.
   instead of `func(protocol.Version, string, Handler) Handler`. `Route` has
   `Version`, `Action` and `MessageType` (CALL or SEND).
   ([#32](https://github.com/seanlee0923/ocpp/issues/32))
+- **Breaking:** `protocol.CallError.Code` and `CallResultError.Code` are now
+  `protocol.ErrorCode` instead of `string`. String literals still compile; a
+  `string` variable needs `protocol.ErrorCode(...)`.
+  ([#33](https://github.com/seanlee0923/ocpp/issues/33))
 - `station.New` now checks the URL as `SetURL` does: anything but a `ws://` or
   `wss://` address, or one with credentials, a query or a fragment, is an error
   before any connection is attempted.

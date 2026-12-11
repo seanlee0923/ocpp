@@ -35,7 +35,7 @@ func ForInvalidMessage(version protocol.Version, data []byte) (protocol.CallErro
 		}
 	}
 	return protocol.CallError{
-		ID: id, Code: string(protocol.RpcFrameworkError),
+		ID: id, Code: protocol.RpcFrameworkError,
 		Description: "message is not a valid OCPP-J message", Details: json.RawMessage(`{}`),
 	}, true
 }

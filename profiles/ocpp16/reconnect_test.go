@@ -109,7 +109,7 @@ func TestRegistrationRestorerErrorRefusesAndRetries(t *testing.T) {
 		return RegistrationUnknown, nil
 	})
 	response := heartbeat(t, conn)
-	if callError, ok := response.(protocol.CallError); !ok || callError.Code != string(csms.InternalError) {
+	if callError, ok := response.(protocol.CallError); !ok || callError.Code != csms.InternalError {
 		t.Fatalf("Heartbeat = %#v, want InternalError", response)
 	}
 	if response := heartbeat(t, conn); response.Type() != protocol.CallResultType {

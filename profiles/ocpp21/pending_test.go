@@ -69,7 +69,7 @@ func TestPendingRules(t *testing.T) {
 
 	const report = `[2,"report","NotifyReport",{"requestId":1,"generatedAt":"2026-01-01T00:00:00Z","seqNo":0}]`
 	rejected, ok := send(report).(protocol.CallError)
-	if !ok || rejected.Code != string(csms.SecurityError) {
+	if !ok || rejected.Code != csms.SecurityError {
 		t.Fatalf("unrequested NotifyReport = %#v, want SecurityError", rejected)
 	}
 

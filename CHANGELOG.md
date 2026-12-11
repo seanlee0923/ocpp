@@ -30,6 +30,10 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 - **호환성 변경:** `csms.Middleware`가 `func(protocol.Version, string, Handler) Handler`에서
   `func(csms.Route, Handler) Handler`가 됐다. `Route`에는 `Version`, `Action`,
   `MessageType`(CALL 또는 SEND)이 있다. ([#32](https://github.com/seanlee0923/ocpp/issues/32))
+- **호환성 변경:** `protocol.CallError.Code`와 `CallResultError.Code`가 `string`에서
+  `protocol.ErrorCode`가 됐다. 문자열 리터럴은 그대로 컴파일되고, `string` 변수를 넣던
+  코드는 `protocol.ErrorCode(...)` 변환이 필요하다.
+  ([#33](https://github.com/seanlee0923/ocpp/issues/33))
 - `station.New`가 `SetURL`처럼 URL을 검사한다. `ws://`/`wss://`가 아니거나 계정 정보,
   query, fragment가 있으면 접속을 시도하기 전에 에러를 반환한다.
   ([#28](https://github.com/seanlee0923/ocpp/issues/28))
