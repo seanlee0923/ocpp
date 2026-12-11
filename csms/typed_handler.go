@@ -173,14 +173,9 @@ func validationErrorCode(version protocol.Version, err error) ErrorCode {
 	}
 }
 
-// formatViolationCode and occurrenceConstraintCode are the single source of
-// truth for the two error codes OCPP 1.6 spells differently than 2.0.1/2.1:
-// 1.6's original (misspelled) "FormationViolation"/"OccurenceConstraintViolation"
-// vs the corrected "FormatViolation"/"OccurrenceConstraintViolation". Every
-// place that needs to produce or validate one of these two codes for a given
-// version (validationErrorCode above, validErrorCode in server.go) must call
-// through these instead of re-deriving the version check itself — otherwise
-// the two versions of the pair inevitably drift out of sync.
+// formatViolationCode and occurrenceConstraintCode return the two error
+// codes that OCPP 1.6 spells differently from 2.x ("FormationViolation",
+// "OccurenceConstraintViolation").
 func formatViolationCode(version protocol.Version) ErrorCode {
 	if version == protocol.OCPP16 {
 		return FormationViolation

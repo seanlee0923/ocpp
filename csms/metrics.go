@@ -57,17 +57,10 @@ const (
 	// Config.CallTimeout from a deadline the caller supplied on its own
 	// context.
 	MetricOutboundCallTimeout
-	// MetricOutboundCallCanceled fires when the caller cancels its own
-	// context while the call is pending (including if it was already
-	// canceled at the moment the CALL frame is written). This is not a
-	// failure. Caveat: context.Context only exposes context.Canceled, not
-	// why a context was canceled, so if a caller ties Call's ctx to
-	// Session.Context() (or another context whose cancellation is driven by
-	// the session's own lifecycle rather than the caller's own decision),
-	// the session closing for a reason unrelated to the call itself
-	// (Server.Shutdown, an idle/pong timeout, being replaced) is also
-	// reported here rather than as MetricOutboundCallFailed — this hook
-	// cannot distinguish the two cases from ctx.Err() alone.
+	// MetricOutboundCallCanceled fires when the caller's context is canceled
+	// while the call is pending. If that context is tied to Session.Context(),
+	// the session closing is reported here too, not as
+	// MetricOutboundCallFailed.
 	MetricOutboundCallCanceled
 )
 
@@ -78,21 +71,9 @@ const (
 // labels. Identity is deliberately not in that list — see its own comment.
 type MetricEvent struct {
 	Type MetricEventType
-	// Identity is the charging station's identity string. It is NOT safe to
-	// use directly as a label in a cardinality-sensitive metrics backend
-	// (for example a Prometheus label) in a large deployment: every
-	// distinct Identity creates a new time series, and a fleet of
-	// thousands of charging stations produces thousands of series per
-	// metric — a well-known Prometheus operational failure mode. This is a
-	// deployment-scale judgment call the library cannot make correctly for
-	// every user (fine for a 10-charger depot, wrong for a 50,000-charger
-	// public network), so it is left entirely to the Metrics
-	// implementation: use Identity for filtering/branching logic (e.g.
-	// route a subset of chargers to more detailed stats) rather than
-	// passing it straight through as a label, unless your deployment is
-	// small enough that per-charger series are acceptable. See
-	// examples/prometheus-hook for a wiring example that deliberately
-	// excludes Identity from its labels.
+	// Identity is the charging station's identity. Avoid using it as a metric
+	// label in a large deployment: every station creates its own time series.
+	// See examples/prometheus-hook.
 	Identity    string
 	Version     protocol.Version
 	MessageType protocol.MessageTypeID
@@ -102,28 +83,16 @@ type MetricEvent struct {
 }
 
 // Metrics receives MetricEvent notifications for connection, CALL, and SEND
-// lifecycle events. Implementations are expected to aggregate events (for
-// example into counters and histograms) rather than perform I/O per event.
+// lifecycle events.
 //
-// Record must be safe for concurrent use: a fixed worker pool shared by all
-// sessions on a Server dispatches events, so Record may run concurrently with
-// itself and carries no ordering guarantee relative to when events logically
-// occurred. A slow or blocking Record implementation never delays the
-// protocol server — recordMetric only attempts a non-blocking enqueue — but
-// permanently blocking calls reduce the worker pool's effective capacity. If
-// producers remain faster than the available workers and the bounded queue
-// fills, further events are silently dropped rather than blocking.
+// Record is called from a pool of workers, so it must be safe for concurrent
+// use and events may arrive out of order. It never delays the protocol
+// server: if the queue of pending events is full, further events are
+// dropped. Record should only aggregate, without per-event I/O, and must
+// return: one that blocks forever ties up its worker.
 //
-// The context passed to Record is always context.Background(), never a
-// request- or session-scoped context: every MetricEvent can be produced at a
-// point where the natural originating context (an inbound handler's context,
-// an outbound Call's context, or the session's own context) is already
-// canceled — most obviously for the very events that report a timeout,
-// cancellation, or shutdown — and propagating it would let a defensively
-// written Record implementation (one that no-ops when ctx.Err() != nil)
-// silently drop exactly those events. A future tracing integration that
-// needs span correlation will need its own mechanism rather than relying on
-// this ctx.
+// The context is always context.Background(), because the contexts behind
+// events such as a timeout or shutdown are already canceled.
 type Metrics interface {
 	Record(context.Context, MetricEvent)
 }
@@ -132,49 +101,17 @@ type MetricsFunc func(context.Context, MetricEvent)
 
 func (f MetricsFunc) Record(ctx context.Context, event MetricEvent) { f(ctx, event) }
 
-// maxConcurrentMetricDispatch bounds how many MetricEvents may be queued for
-// dispatch at once across an entire Server, shared by every session on the
-// Server rather than allocated per session. It exists to cap memory/backlog
-// growth if an application's Metrics implementation hangs or is persistently
-// slower than events are produced; healthy implementations never approach
-// it. If enough sessions simultaneously accumulate hung (not panicking,
-// merely never returning) Record calls to exhaust the workers draining this
-// queue, event dispatch for unrelated, healthy sessions starts silently
-// dropping too. A hung (as opposed to slow) Record implementation is already
-// a bug in the application; this is a last-resort ceiling on its blast
-// radius, not a per-session fairness guarantee.
+// maxConcurrentMetricDispatch is the capacity of a Server's metric queue,
+// shared by all its sessions. Events beyond it are dropped, which bounds
+// memory if Record is slow or stuck.
 const maxConcurrentMetricDispatch = 1024
 
-// metricDispatchWorkers is how many long-lived goroutines drain a Server's
-// metric queue. It is deliberately much smaller than
-// maxConcurrentMetricDispatch: those goroutines are started once (in New)
-// and reused for the Server's whole lifetime, so — unlike the queue capacity
-// above, sized for a worst-case backlog — this only needs to be big enough
-// to keep up with the steady-state rate of genuinely concurrent Record
-// calls, which the Metrics doc comment already asks implementations to keep
-// fast (aggregate into counters/histograms, not perform I/O per event).
+// metricDispatchWorkers is how many goroutines drain a Server's metric queue.
 const metricDispatchWorkers = 32
 
-// startMetricDispatch launches the fixed pool of goroutines that drain
-// queue and call metrics.Record for every event, replacing what used to be
-// a new goroutine spawned per MetricEvent (unbounded goroutine *creation*
-// churn under sustained message rate, even though concurrent goroutines
-// were already bounded by the old metricSlots semaphore). These goroutines
-// run until stop is closed (by Server.Shutdown) — queue itself is never
-// closed, since a concurrent recordMetric could still be sending to it,
-// and closing a channel a sender might still write to panics. wg lets
-// Shutdown wait for every worker to actually exit, not just signal them,
-// so it can honestly call metric dispatch finished rather than merely
-// asked-to-stop. If metrics is nil, no workers are started and
-// recordMetric's nil-queue check makes dispatch a no-op.
-//
-// Because stop and queue are both ready once Shutdown starts closing
-// things down, a worker's select between them can still pick up and
-// deliver an event that was already queued at that moment (Go's select
-// among ready cases is pseudo-random) — this is intentional, not a bug to
-// fix: it's the same "may still fire once, may not" guarantee recordMetric
-// already documents for a nearly-full queue, just at shutdown instead of
-// under load.
+// startMetricDispatch starts the workers that pass queued events to
+// metrics.Record until stop is closed, tracking them in wg. queue is never
+// closed, because recordMetric may still be sending to it.
 func startMetricDispatch(queue chan MetricEvent, stop <-chan struct{}, wg *sync.WaitGroup, metrics Metrics) {
 	for range metricDispatchWorkers {
 		wg.Add(1)
@@ -197,16 +134,9 @@ func startMetricDispatch(queue chan MetricEvent, stop <-chan struct{}, wg *sync.
 	}
 }
 
-// recordMetric is the only dispatch path to the Server's metric queue. It is
-// used both by the inbound handlers in server.go and by the outbound Call in
-// call.go, since Call only has access to a Session, never a Server. It never
-// blocks the caller: this only enqueues the event for one of the pool
-// goroutines started by startMetricDispatch to pick up, so a slow or hung
-// Metrics implementation cannot delay handler completion (and the
-// handlerSlots it occupies) or Call's prompt return on context cancellation.
-// Record is always called with context.Background() (see the Metrics doc
-// comment for why), so recordMetric takes no context.Context parameter
-// itself — there is nothing meaningful for a caller to supply.
+// recordMetric queues event for the metric workers without blocking,
+// dropping it if the queue is full. It is a method of Session because Call
+// has no Server.
 func (s *Session) recordMetric(event MetricEvent) {
 	if s.metricQueue == nil {
 		return

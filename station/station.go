@@ -35,17 +35,10 @@ const (
 	defaultHandshakeTimeout = 10 * time.Second
 )
 
-// disconnectHandlerGrace bounds how long Run waits, after a connection
-// ends, for that connection's in-flight dispatch-spawned handler
-// goroutines to actually exit before calling OnDisconnect and moving on to
-// the next reconnect attempt. conn.ctx is already canceled by then, so a
-// well-behaved handler (one that respects ctx, as documented) typically
-// returns almost immediately — this grace period only narrows, not
-// eliminates, the window where a fast reconnect could otherwise fire
-// OnConnect (and a fresh handler invocation) while a handler from the
-// just-closed connection is still running, matching csms.Server's
-// equivalent disconnectHandlerGrace. Deliberately short: this fires on
-// every disconnect, not just a graceful shutdown.
+// disconnectHandlerGrace is how long Run waits for a closed connection's
+// handlers to return before OnDisconnect and reconnecting, so that they are
+// unlikely to overlap with the next connection's. It is short because it
+// applies to every disconnect.
 const disconnectHandlerGrace = 5 * time.Second
 
 var (
@@ -182,50 +175,27 @@ type Config struct {
 	// slot.
 	MaxQueuedHandlers int
 	HandshakeTimeout  time.Duration // default 10s
-	// WriteTimeout bounds how long a single WebSocket write (an outbound
-	// Call's CALL frame, or an inbound CALL's CALLRESULT/CALLERROR
-	// response) may take, matching csms.Config.WriteTimeout. Default: 10s.
-	// Without this, a stalled write (e.g. the CSMS not reading) could block
-	// indefinitely regardless of any context deadline the caller passed to
-	// Call, since a context deadline alone does nothing to bound a
-	// blocking WriteMessage call — this is the actual socket-level
-	// deadline that does.
+	// WriteTimeout bounds each WebSocket write, so a CSMS that stops reading
+	// cannot block the Station indefinitely. Default: 10s.
 	WriteTimeout time.Duration
 	// ReadLimit bounds the size in bytes of a single inbound WebSocket
 	// message, matching csms.Config.ReadLimit. Default: 1MB. Without this,
 	// a malicious or misbehaving CSMS sending an oversized message could
 	// make the Station buffer an unbounded amount of memory reading it.
 	ReadLimit int64
-	// PingInterval makes the Station originate a WebSocket ping every
-	// interval. Zero (the default) disables it, since a CSMS is normally
-	// the side that pings — but a CSMS that does not ping, yet drops
-	// connections it considers silent, needs the Station to keep the
-	// connection warm itself. Unlike csms.Config.PingInterval, which
-	// defaults to 30s, zero here means off so that enabling keepalive is
-	// always the caller's explicit choice.
+	// PingInterval makes the Station send a WebSocket ping every interval.
+	// Zero (the default) disables it, unlike csms.Config.PingInterval.
 	//
-	// Note this is a WebSocket-level ping, not an OCPP Heartbeat. A CSMS
-	// enforcing an OCPP-level idle timeout (csms.Config.IdleTimeout is one
-	// such implementation, and it deliberately does not count pongs as
-	// activity) is only satisfied by an actual Heartbeat message, which is
-	// application-owned: send it with station.Call on the interval the
-	// BootNotification confirmation returned.
+	// A ping is not an OCPP Heartbeat: a CSMS with an OCPP-level idle timeout,
+	// such as csms.Config.IdleTimeout, still needs Heartbeat calls.
 	PingInterval time.Duration
-	// PongTimeout bounds how long the CSMS may stay completely silent
-	// before the connection is treated as dead and closed with
-	// ErrPongTimeout, which feeds ReconnectPolicy like any other
-	// connection failure. Zero (the default) disables it, leaving reads
-	// unbounded — a half-open peer then goes undetected until the OS TCP
-	// stack notices, which can take many minutes.
+	// PongTimeout closes the connection with ErrPongTimeout if nothing at all
+	// (pong, ping or message) arrives from the CSMS for this long. Zero (the
+	// default) disables it, and a half-open connection may then go unnoticed
+	// for many minutes.
 	//
-	// Any inbound frame resets it: a pong, an OCPP message, or a ping from
-	// the CSMS. It therefore measures "the CSMS has gone quiet", not
-	// "a pong specifically went missing", so it is usable on its own
-	// against a CSMS that pings its clients or sends regular traffic.
-	// Pairing it with PingInterval is what makes it reliable against a
-	// CSMS that would otherwise send nothing for long stretches; when both
-	// are set, PongTimeout must be greater than PingInterval so at least
-	// one ping can be answered before the deadline expires.
+	// Set PingInterval too if the CSMS may stay silent for long; PongTimeout
+	// must then be greater than it.
 	PongTimeout time.Duration
 	// AllowConcurrentCalls lets Call send a CALL while an earlier one on the
 	// same connection is unanswered. By default CALLs are sent one at a time,
@@ -702,13 +672,9 @@ func (c *stationConn) send(ctx context.Context, message protocol.Message) error 
 // ctxWriteError maps a failed write back onto the caller's context when the
 // context is what ended it.
 //
-// Checking ctx.Err() alone is not enough. When the socket deadline was taken
-// from ctx, both it and ctx's own timer are armed for the same instant, and
-// the socket routinely wins the race by microseconds — so ctx.Err() is still
-// nil at the moment WriteMessage reports "i/o timeout", even though that
-// timeout *is* the caller's deadline expiring. deadlineFromCtx records that
-// the deadline in play came from ctx, which makes a timeout from it
-// unambiguously attributable to the caller's deadline.
+// ctx.Err() alone is not enough: when the socket deadline came from ctx
+// (deadlineFromCtx), the socket can time out just before ctx's own timer
+// fires, while ctx.Err() is still nil.
 func ctxWriteError(ctx context.Context, deadlineFromCtx bool, err error) error {
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return fmt.Errorf("%w: %v", ctxErr, err)
@@ -974,14 +940,9 @@ func (s *Station) wait(ctx context.Context, stop <-chan struct{}, delay time.Dur
 	}
 }
 
-// dial connects to the CSMS. Stop()/ctx cancellation must interrupt an
-// in-flight handshake without waiting for Config.HandshakeTimeout — but gorilla/websocket's DialContext
-// only converts ctx into a socket deadline when ctx.Deadline() is set; a
-// plain context.WithCancel has no effect on an already-blocked handshake
-// read. So dial captures the raw net.Conn as soon as the TCP connection is
-// established (via Dialer.NetDialContext) and force-closes it directly if
-// ctx/stop fires first, the same "close to unblock a blocked read"
-// technique runConnection's watcher goroutine uses post-connection.
+// dial connects to the CSMS. Stop or ctx must interrupt a handshake in
+// progress, but gorilla/websocket's DialContext only honors ctx's deadline,
+// not cancellation. So dial keeps the raw net.Conn and closes it.
 func (s *Station) dial(ctx context.Context, stop <-chan struct{}) (*stationConn, error) {
 	settings := s.currentSettings()
 	var mu sync.Mutex
@@ -1202,18 +1163,10 @@ func endTurn(finished chan struct{}) {
 	}
 }
 
-// dispatch admits and runs a registered handler for an inbound CALL. Like
-// csms.Session.startHandler, admission (the pendingSlots check just below)
-// never blocks and only bounds how many CALLs may be running or waiting
-// for a free Config.MaxConcurrentHandlers slot at once
-// (Config.MaxQueuedHandlers) — dispatch itself must never block, since
-// this is the Station's one and only connection, and its read loop also
-// resolves this same connection's outbound Call responses (conn.resolve).
-// Blocking here on handler-slot availability would let a burst of inbound
-// CALLs starve/spuriously time out unrelated pending outbound Calls queued
-// behind them in the same byte stream. A panicking handler is recovered
-// and reported as an InternalError CALLERROR instead of crashing the
-// Station, matching csms.Server's handleCall panic recovery.
+// dispatch runs the handler for an inbound CALL in a goroutine. It must not
+// block: the read loop calling it also delivers the responses to the
+// Station's own Calls. A CALL beyond Config.MaxQueuedHandlers is refused, and
+// a panicking handler is answered with InternalError.
 func (s *Station) dispatch(conn *stationConn, call protocol.Call) {
 	s.handlersMu.RLock()
 	handler, ok := s.handlers[call.Action]
@@ -1291,14 +1244,9 @@ func (s *Station) dispatch(conn *stationConn, call protocol.Call) {
 				_ = conn.send(ctx, response)
 				return
 			}
-			// A plain (non-*CallError) handler error is never sent as-is:
-			// its Error() string is application-internal detail (DB
-			// errors, file paths, internal hostnames, ...) with no reason
-			// to cross the wire to the CSMS, matching how csms's handleCall
-			// normalizes an unrecognized handler error to a fixed
-			// "internal error" instead of relaying err.Error(). A handler
-			// that wants to disclose a specific code/description to the
-			// CSMS should return *CallError, not rely on this fallback.
+			// Other errors are not sent as they are, since their text may hold
+			// internal details. A handler returns *CallError to choose what
+			// the CSMS sees.
 			_ = conn.send(ctx, protocol.CallError{ID: call.ID, Code: "InternalError", Description: "internal error", Details: json.RawMessage(`{}`)})
 			return
 		}

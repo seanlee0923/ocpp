@@ -67,14 +67,8 @@ func Call[Request protocol.Payload, Confirmation protocol.Payload](
 		Identity: session.identity, Version: session.version,
 		MessageType: protocol.CallType, Action: request.ActionName(),
 	}
-	// finish records a terminal outcome for this call. Duration always
-	// measures from just after registerCall admitted the call into the
-	// pending-call table (so it includes CALL marshal/write time), not
-	// strictly from MetricOutboundCallSent. It always dispatches with
-	// context.Background(), never ctx/callCtx: both may already be done by
-	// the time any branch below runs, and a Metrics implementation that
-	// defensively no-ops on an already-canceled ctx must not silently lose
-	// these events.
+	// finish records how the call ended. Duration is measured from when the
+	// call was admitted, so it includes writing the CALL.
 	finish := func(eventType MetricEventType) {
 		metric.Type, metric.Duration = eventType, time.Since(start)
 		session.recordMetric(metric)

@@ -108,13 +108,8 @@ func NewIPRateLimiter(limit int, window time.Duration) (*IPRateLimiter, error) {
 	return &IPRateLimiter{limit: limit, window: window, clients: make(map[string]ipRateLimitWindow)}, nil
 }
 
-// maxRateLimiterClients hard-caps how many distinct remote hosts
-// IPRateLimiter tracks at once. Without a hard cap, an attacker making one
-// handshake attempt per distinct source IP (e.g. from a large subnet) can
-// grow limiter.clients without bound: the old cleanup only removed entries
-// whose window had already elapsed, and every entry from an ongoing,
-// rotating-IP attack is by definition still within its window — this is
-// the server's own rate limiter becoming an unbounded-memory DoS vector.
+// maxRateLimiterClients caps how many remote hosts IPRateLimiter tracks, so
+// that attempts from many addresses cannot grow its memory without bound.
 const maxRateLimiterClients = 1024
 
 func (limiter *IPRateLimiter) Allow(_ context.Context, attempt HandshakeAttempt) bool {

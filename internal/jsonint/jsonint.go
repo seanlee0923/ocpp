@@ -1,19 +1,9 @@
 // Package jsonint decodes JSON into generated OCPP payload types while
 // accepting every integer form the schema validator accepts.
 //
-// The OCPP 2.x schemas are JSON Schema draft-06, where "integer" matches any
-// number with a zero fractional part, so 20000.0 and 2e4 are valid integers
-// and internal/validation accepts them. The generated types use Go int for
-// those fields, and encoding/json only decodes a plain integer literal into
-// an int. Without this package a payload could pass ValidateJSON and still
-// fail to decode.
-//
-// Unmarshal decodes with encoding/json as usual. Only when that fails with a
-// type error does it rewrite the integral numbers found at integer-typed
-// fields of the target into plain integer literals and decode once more, so
-// conforming payloads pay nothing extra. Fields typed float64, any, or
-// json.RawMessage and types with their own UnmarshalJSON (customData) are
-// left as they are.
+// In the OCPP 2.x schemas (JSON Schema draft-06) 20000.0 and 2e4 are valid
+// integers, but encoding/json cannot decode them into an int. Unmarshal
+// rewrites such numbers and retries, only after a normal decode has failed.
 package jsonint
 
 import (

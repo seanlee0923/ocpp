@@ -93,14 +93,10 @@ type Config struct {
 	// session. Default: 16. With 1, messages are handled one at a time in
 	// the order they arrived; with more, the order is not guaranteed.
 	MaxConcurrentHandlers int
-	// MaxQueuedHandlers bounds how many inbound CALL/SEND messages may be
-	// admitted (running or waiting for a free MaxConcurrentHandlers slot)
-	// at once, per session. Default: 4x MaxConcurrentHandlers. Once full, a
-	// further inbound CALL gets an immediate CALLERROR (GenericError) and a
-	// further inbound SEND is logged and dropped, instead of either
-	// blocking the read loop (which would also stall reading this
-	// session's own outbound Call responses) or admitting an unbounded
-	// number of goroutines waiting for a slot.
+	// MaxQueuedHandlers bounds, per session, how many inbound messages may be
+	// running or waiting for a handler slot. Default: 4x MaxConcurrentHandlers.
+	// Beyond it a CALL is answered with GenericError and a SEND is dropped, so
+	// that the read loop never blocks.
 	MaxQueuedHandlers int
 	// AllowConcurrentCalls lets Call send a CALL while an earlier one on the
 	// same connection is unanswered. By default CALLs are sent one at a time,
@@ -259,18 +255,10 @@ func New(config Config) (*Server, error) {
 	return server, nil
 }
 
-// disconnectHandlerGrace bounds how long ServeHTTP's ordinary disconnect
-// path (a dropped connection, not Shutdown) waits for a session's in-flight
-// CALL/SEND handler goroutines to actually exit before unregistering the
-// session and calling OnDisconnect. session.ctx is already canceled by the
-// time this wait starts, so a well-behaved handler (one that respects ctx,
-// as documented) typically returns almost immediately — this grace period
-// only matters for narrowing, not eliminating, the window where a fast
-// reconnect for the same identity could otherwise start a new session
-// while a handler from the just-closed one is still running and touching
-// whatever per-identity state the application keeps. Deliberately much
-// shorter than CallTimeout: this fires on every ordinary disconnect, not
-// just Shutdown, so it must not make routine disconnects noticeably slow.
+// disconnectHandlerGrace is how long a disconnect waits for the session's
+// handlers to return before OnDisconnect, so that they are unlikely to
+// overlap with a reconnected session's. It is short because it applies to
+// every disconnect.
 const disconnectHandlerGrace = 5 * time.Second
 
 // ServeHTTP accepts /{chargePointIdentity} and negotiates an OCPP subprotocol.
@@ -326,14 +314,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	// Guarantees the reservation is released on every exit from here on,
-	// including a panic — s.upgrader.Upgrade below calls the user-supplied
-	// Config.CheckOrigin internally, with no recover anywhere in that call
-	// path, so a panicking CheckOrigin would otherwise skip every
-	// releaseReservation call below it and permanently reject this
-	// identity with "connection is already pending". Safe to defer
-	// unconditionally: releaseReservation is a no-op once
-	// activateReservation has already zeroed out this same token below.
+	// Deferred so that a panic, for example in Config.CheckOrigin inside
+	// Upgrade, cannot leave the identity reserved forever. A no-op once the
+	// reservation has been activated.
 	defer s.releaseReservation(identity, reservation)
 	conn, err := s.upgrader.Upgrade(w, r, nil)
 	if err != nil {
@@ -453,14 +436,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_ = session.waitHandlers(graceCtx)
 	graceCancel()
 	s.unregisterSession(session)
-	// session.Err() (not the raw readLoop return above) is the true cause:
-	// closeWithError only ever applies the *first* cause it's given
-	// (sync.Once). If a concurrent closeWithError elsewhere (idle timeout,
-	// Shutdown, a duplicate-session replacement) already fired and force-
-	// closed the connection, readLoop's own err here is just a generic
-	// "connection closed" error surfaced by the unblocked ReadMessage —
-	// session.Err() still holds the real, typed cause that was recorded
-	// first.
+	// Not readLoop's error: if something else closed the session, that is only
+	// the read failing afterwards. session.Err() has the first cause.
 	cause := session.Err()
 	s.callOnDisconnect(session, cause)
 	record := sessionLogRecord(session, LogInfo, LogSessionDisconnected)
@@ -570,14 +547,8 @@ func (s *Server) Healthy() bool { return !s.shuttingDown.Load() }
 func (s *Server) Shutdown(ctx context.Context) error {
 	s.shuttingDown.Store(true)
 	if s.metricStop != nil {
-		// Signals the metric workers to stop on every exit from here on,
-		// including an early return from the session-wait loop below when
-		// ctx expires first — otherwise that path skips the explicit
-		// metricStopOnce.Do call further down entirely, leaking
-		// metricDispatchWorkers forever and contradicting this method's
-		// own doc comment. metricStopOnce makes a second Do call (the
-		// explicit one below, in the normal path) a no-op, not a double
-		// close.
+		// Deferred so the workers also stop when ctx expires while waiting for
+		// sessions below.
 		defer s.metricStopOnce.Do(func() { close(s.metricStop) })
 	}
 	s.sessionsMu.RLock()

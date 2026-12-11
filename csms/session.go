@@ -271,15 +271,8 @@ func (s *Session) send(ctx context.Context, message protocol.Message) error {
 		_ = s.conn.SetWriteDeadline(time.Time{})
 	}
 	if err := s.conn.WriteMessage(websocket.TextMessage, data); err != nil {
-		// The deadline this write was given is ctx's own whenever ctx's is
-		// the sooner of the two, so ctx expiring mid-write surfaces here as
-		// a plain net timeout — "writev tcp ...: i/o timeout" — with
-		// nothing tying it back to the caller's context. Returned as-is, a
-		// caller's errors.Is(err, context.DeadlineExceeded) says false for
-		// what is precisely their deadline expiring, and it contradicts the
-		// outbound-call metric, which classifyContextOutcome already derives
-		// from ctx.Err(). Report the context's own error, keeping the
-		// transport detail in the message.
+		// A write that hit ctx's deadline fails with a plain "i/o timeout";
+		// report it as the context's error.
 		result := ctxWriteError(ctx, deadlineFromCtx, err)
 		// gorilla/websocket fails every write after a failed one, so close the
 		// session and let the Charging Station reconnect.
@@ -293,13 +286,9 @@ func (s *Session) send(ctx context.Context, message protocol.Message) error {
 // ctxWriteError maps a failed write back onto the caller's context when the
 // context is what ended it.
 //
-// Checking ctx.Err() alone is not enough. When the socket deadline was taken
-// from ctx, both it and ctx's own timer are armed for the same instant, and
-// the socket routinely wins the race by microseconds — so ctx.Err() is still
-// nil at the moment WriteMessage reports "i/o timeout", even though that
-// timeout *is* the caller's deadline expiring. deadlineFromCtx records that
-// the deadline in play came from ctx, which makes a timeout from it
-// unambiguously attributable to the caller's deadline.
+// ctx.Err() alone is not enough: when the socket deadline came from ctx
+// (deadlineFromCtx), the socket can time out just before ctx's own timer
+// fires, while ctx.Err() is still nil.
 func ctxWriteError(ctx context.Context, deadlineFromCtx bool, err error) error {
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return fmt.Errorf("%w: %v", ctxErr, err)
@@ -371,17 +360,10 @@ func publicCloseReason(cause error) (int, string) {
 	}
 }
 
-// startHandler admits one inbound CALL/SEND for dispatch. It never blocks:
-// admission only reserves a pendingSlots slot (bounded by
-// Config.MaxQueuedHandlers, sized well above MaxConcurrentHandlers so
-// dispatch keeps up with bursts) and returns immediately, so a saturated
-// Config.MaxConcurrentHandlers can never stall the read loop itself — which
-// also reads this same session's CALLRESULT/CALLERROR for the CSMS's own
-// outbound Call()s. Actually waiting for a free handlerSlots slot happens
-// inside the spawned goroutine instead. Returns nil once admitted,
-// ErrHandlerQueueFull if pendingSlots is already full (the caller should
-// reject this one message, not the session), or the session's closing
-// cause if the session is already done (the caller should stop reading).
+// startHandler runs run in a goroutine once a handler slot is free. It never
+// blocks, since the read loop calling it also delivers the responses to this
+// session's own Calls. It returns ErrHandlerQueueFull if too many messages
+// are already waiting, or the closing cause if the session is done.
 func (s *Session) startHandler(run func(context.Context)) error {
 	select {
 	case s.pendingSlots <- struct{}{}:

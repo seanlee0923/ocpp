@@ -81,19 +81,13 @@ type Profile struct {
 }
 
 // SetRegistrationRestorer supplies the registration state of sessions that
-// have not sent a BootNotification, typically from what the application
-// stored when the Charging Station last booted.
+// have not sent a BootNotification, such as reconnected stations, which do
+// not send it again. Without one, their messages are let through.
 //
-// A Charging Station that reconnects does not send BootNotification again
-// (OCPP-J "Reconnecting"), so by default the profile does not know its state
-// and lets its messages through; it only restricts a session it has itself
-// answered with Pending or Rejected. With a restorer, return
-// RegistrationRejected for a Charging Station that must boot first, or
-// RegistrationUnknown to let it through.
-//
-// restore is called at most once per session, unless it returns an error, in
-// which case the message is refused and the next one asks again. It may be
-// called concurrently for different sessions.
+// restore returns RegistrationRejected for a station that must boot first, or
+// RegistrationUnknown to let it through. It is called once per session, again
+// if it returned an error (the message is then refused), and may be called
+// concurrently for different sessions.
 func (profile *Profile) SetRegistrationRestorer(restore RegistrationRestorer) {
 	if restore == nil {
 		profile.restorer.Store(nil)
