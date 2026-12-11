@@ -154,7 +154,8 @@ func TestStationStillAnswersPingsWithPongTimeoutSet(t *testing.T) {
 
 	st, err := station.New(station.Config{
 		URL: wsURL(server.URL), Identity: "CP-001", Version: protocol.OCPP16,
-		PongTimeout: time.Second,
+		PingInterval: -1,
+		PongTimeout:  time.Second,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -190,7 +191,8 @@ func TestStationInboundTrafficHoldsOffPongTimeout(t *testing.T) {
 
 	st, err := station.New(station.Config{
 		URL: wsURL(server.URL), Identity: "CP-001", Version: protocol.OCPP16,
-		PongTimeout: 250 * time.Millisecond,
+		PingInterval: -1,
+		PongTimeout:  250 * time.Millisecond,
 	})
 	if err != nil {
 		t.Fatal(err)

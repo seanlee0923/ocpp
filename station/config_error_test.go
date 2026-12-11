@@ -27,7 +27,7 @@ func TestConfigurationErrorsWrapErrInvalidConfiguration(t *testing.T) {
 		"bad keepalive":      invalid(func(c *Config) { c.PingInterval, c.PongTimeout = time.Second, time.Second }),
 		"negative delay":     invalid(func(c *Config) { c.ReconnectPolicy = &ReconnectPolicy{InitialDelay: -1} }),
 		"SetURL":             st.SetURL("http://localhost"),
-		"SetKeepalive":       st.SetKeepalive(-1, 0),
+		"SetKeepalive":       st.SetKeepalive(0, time.Second),
 		"SetKeepalive order": st.SetKeepalive(time.Second, time.Second),
 	} {
 		if !errors.Is(err, ErrInvalidConfiguration) {

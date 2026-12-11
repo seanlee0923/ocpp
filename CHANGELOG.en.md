@@ -28,6 +28,13 @@ the same major version.
 
 ### Changed
 
+- **Behavior change:** `station` keepalive is now on by default, pinging every
+  30s and closing the connection after 90s of silence, as `csms` does. In
+  `PingInterval`, `PongTimeout` and `SetKeepalive`, zero now selects the default
+  and a negative value disables (before, zero disabled and negative was an
+  error). Set both to `-1` for the old behavior. Setting only a `PongTimeout` of
+  30s or less, or only a `PingInterval` of 90s or more, is now an error.
+  ([#34](https://github.com/seanlee0923/ocpp/issues/34))
 - **Breaking:** `csms.Middleware` is now `func(csms.Route, Handler) Handler`
   instead of `func(protocol.Version, string, Handler) Handler`. `Route` has
   `Version`, `Action` and `MessageType` (CALL or SEND).

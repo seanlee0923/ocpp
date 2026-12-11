@@ -33,6 +33,8 @@ const (
 	defaultCallTimeout      = 30 * time.Second
 	defaultMaxPendingCalls  = 100
 	defaultHandshakeTimeout = 10 * time.Second
+	defaultPingInterval     = 30 * time.Second
+	defaultPongTimeout      = 90 * time.Second
 )
 
 // disconnectHandlerGrace is how long Run waits for a closed connection's
@@ -205,19 +207,16 @@ type Config struct {
 	// a malicious or misbehaving CSMS sending an oversized message could
 	// make the Station buffer an unbounded amount of memory reading it.
 	ReadLimit int64
-	// PingInterval makes the Station send a WebSocket ping every interval.
-	// Zero (the default) disables it, unlike csms.Config.PingInterval.
+	// PingInterval is how often the Station sends a WebSocket ping. Default:
+	// 30s. A negative value disables pings.
 	//
 	// A ping is not an OCPP Heartbeat: a CSMS with an OCPP-level idle timeout,
 	// such as csms.Config.IdleTimeout, still needs Heartbeat calls.
 	PingInterval time.Duration
 	// PongTimeout closes the connection with ErrPongTimeout if nothing at all
-	// (pong, ping or message) arrives from the CSMS for this long. Zero (the
-	// default) disables it, and a half-open connection may then go unnoticed
-	// for many minutes.
-	//
-	// Set PingInterval too if the CSMS may stay silent for long; PongTimeout
-	// must then be greater than it.
+	// (pong, ping or message) arrives from the CSMS for this long. Default:
+	// 90s. A negative value disables it, leaving a dead connection undetected
+	// until TCP notices. It must be greater than PingInterval.
 	PongTimeout time.Duration
 	// AllowConcurrentCalls lets Call send a CALL while an earlier one on the
 	// same connection is unanswered. By default CALLs are sent one at a time,
@@ -291,18 +290,8 @@ func (config Config) validate() error {
 	if config.ReadLimit < 0 {
 		return invalidConfiguration("ReadLimit must not be negative")
 	}
-	if config.PingInterval < 0 {
-		return invalidConfiguration("PingInterval must not be negative")
-	}
-	if config.PongTimeout < 0 {
-		return invalidConfiguration("PongTimeout must not be negative")
-	}
-	// Mirrors csms.New's equivalent check: with a PongTimeout at or below
-	// PingInterval, the deadline expires before the first ping it is
-	// supposed to be waiting on could ever be answered, so the connection
-	// would be torn down on a perfectly healthy CSMS.
-	if config.PingInterval > 0 && config.PongTimeout > 0 && config.PongTimeout <= config.PingInterval {
-		return invalidConfiguration("PongTimeout must be greater than PingInterval")
+	if _, _, err := keepalive(config.PingInterval, config.PongTimeout); err != nil {
+		return err
 	}
 	if config.ReconnectPolicy != nil {
 		if config.ReconnectPolicy.InitialDelay < 0 || config.ReconnectPolicy.MaxDelay < 0 {
@@ -780,6 +769,8 @@ func New(config Config) (*Station, error) {
 		policy := config.ReconnectPolicy.withDefaults()
 		config.ReconnectPolicy = &policy
 	}
+	// validate has already rejected an invalid pair.
+	pingInterval, pongTimeout, _ := keepalive(config.PingInterval, config.PongTimeout)
 	return &Station{
 		config:       config,
 		uniqueIDGen:  generator,
@@ -787,7 +778,7 @@ func New(config Config) (*Station, error) {
 		readLimit:    readLimit,
 		settings: dialSettings{
 			url: config.URL, basicAuth: config.BasicAuth, tlsConfig: config.TLSConfig,
-			pingInterval: config.PingInterval, pongTimeout: config.PongTimeout,
+			pingInterval: pingInterval, pongTimeout: pongTimeout,
 		},
 		handlers:     make(map[string]func(context.Context, json.RawMessage) (json.RawMessage, error)),
 		handlerSlots: make(chan struct{}, maxConcurrentHandlers),

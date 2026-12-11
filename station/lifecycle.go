@@ -72,19 +72,34 @@ func (s *Station) SetTLSConfig(config *tls.Config) {
 }
 
 // SetKeepalive changes Config.PingInterval and Config.PongTimeout, with the
-// same meaning and restrictions; zero disables. It applies from the next
-// connection; call Reconnect to apply it now.
+// same meaning and restrictions: zero selects the default, a negative value
+// disables. It applies from the next connection; call Reconnect to apply it
+// now.
 func (s *Station) SetKeepalive(pingInterval, pongTimeout time.Duration) error {
-	if pingInterval < 0 || pongTimeout < 0 {
-		return invalidConfiguration("PingInterval and PongTimeout must not be negative")
-	}
-	if pingInterval > 0 && pongTimeout > 0 && pongTimeout <= pingInterval {
-		return invalidConfiguration("PongTimeout must be greater than PingInterval")
+	pingInterval, pongTimeout, err := keepalive(pingInterval, pongTimeout)
+	if err != nil {
+		return err
 	}
 	s.settingsMu.Lock()
 	defer s.settingsMu.Unlock()
 	s.settings.pingInterval, s.settings.pongTimeout = pingInterval, pongTimeout
 	return nil
+}
+
+// keepalive fills in the defaults for zero values. A negative value, which
+// disables, is kept.
+func keepalive(pingInterval, pongTimeout time.Duration) (time.Duration, time.Duration, error) {
+	if pingInterval == 0 {
+		pingInterval = defaultPingInterval
+	}
+	if pongTimeout == 0 {
+		pongTimeout = defaultPongTimeout
+	}
+	// Otherwise the connection times out before a ping can be answered.
+	if pingInterval > 0 && pongTimeout > 0 && pongTimeout <= pingInterval {
+		return 0, 0, invalidConfiguration("PongTimeout (%v) must be greater than PingInterval (%v)", pongTimeout, pingInterval)
+	}
+	return pingInterval, pongTimeout, nil
 }
 
 // Reconnect drops the current connection and dials again at once, without the

@@ -364,9 +364,6 @@ func TestStationSetterValidation(t *testing.T) {
 			t.Errorf("SetURL(%q) accepted", url)
 		}
 	}
-	if err := st.SetKeepalive(-1, 0); err == nil {
-		t.Error("negative ping interval accepted")
-	}
 	if err := st.SetKeepalive(time.Minute, time.Second); err == nil {
 		t.Error("pong timeout shorter than ping interval accepted")
 	}

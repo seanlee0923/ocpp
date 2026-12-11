@@ -27,6 +27,11 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ### Changed
 
+- **동작 변경:** `station`의 keepalive가 기본으로 켜진다. `csms`와 같이 30초마다 ping을
+  보내고 90초 동안 조용하면 연결을 끊는다. `PingInterval`, `PongTimeout`, `SetKeepalive`에서
+  0은 기본값, 음수는 끄기다(전에는 0이 끄기였고 음수는 에러). 기존처럼 끄려면 둘 다 `-1`로
+  설정한다. `PongTimeout`만 30초 이하로 두었거나 `PingInterval`만 90초 이상으로 둔 설정은
+  이제 에러가 된다. ([#34](https://github.com/seanlee0923/ocpp/issues/34))
 - **호환성 변경:** `csms.Middleware`가 `func(protocol.Version, string, Handler) Handler`에서
   `func(csms.Route, Handler) Handler`가 됐다. `Route`에는 `Version`, `Action`,
   `MessageType`(CALL 또는 SEND)이 있다. ([#32](https://github.com/seanlee0923/ocpp/issues/32))
