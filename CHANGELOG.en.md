@@ -13,6 +13,9 @@ the same major version.
 
 ### Fixed
 
+- Go toolchain bumped to 1.26.12 to address two standard library
+  vulnerabilities in `net/http` (`GO-2026-7051`, `GO-2026-7052`). Consumers
+  should use 1.26.12 or later too.
 - Fixed `station` dropping the connection without a WebSocket close frame on
   `Stop`, `Reconnect` and context cancellation, which a CSMS records as an
   abnormal closure (1006). It now sends 1000, or 1002 when it disconnects

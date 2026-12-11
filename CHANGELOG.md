@@ -13,6 +13,8 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ### Fixed
 
+- 표준 라이브러리 취약점 2건(`net/http`; `GO-2026-7051`, `GO-2026-7052`)을 반영해 Go
+  1.26.12로 툴체인 상향. 라이브러리를 쓰는 쪽도 1.26.12 이상을 권장한다.
 - `station`이 `Stop`, `Reconnect`, context 취소 때 WebSocket close frame 없이 연결을 끊어
   CSMS에 비정상 종료(1006)로 기록되던 문제 수정. 이제 1000을, 잘못된 메시지 때문에 끊을
   때는 1002를 보낸다. ([#24](https://github.com/seanlee0923/ocpp/issues/24))

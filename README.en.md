@@ -29,7 +29,7 @@ The module path is `github.com/seanlee0923/ocpp`.
 
 ## Requirements
 
-- Go 1.26 or later (1.26.11 or later recommended for standard library security fixes)
+- Go 1.26 or later (1.26.12 or later recommended for standard library security fixes)
 - A Charging Station that speaks OCPP-J WebSocket
 
 Main dependency:
