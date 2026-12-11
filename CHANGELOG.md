@@ -15,6 +15,9 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
   `csms.Handle`처럼 `TypeConstraintViolation`, `OccurrenceConstraintViolation`,
   `PropertyConstraintViolation`, `FormatViolation`(1.6은 해당 철자의 코드)으로 알린다.
   ([#25](https://github.com/seanlee0923/ocpp/issues/25))
+- `station`의 `OnDisconnect`가 `Stop`이나 context 취소 때 `use of closed network
+  connection` 같은 읽기 에러를 받던 문제 수정. 이제 `ErrStopped`, `ctx.Err()`를 받는다.
+  ([#26](https://github.com/seanlee0923/ocpp/issues/26))
 
 ## [0.7.0] - 2026-12-11
 

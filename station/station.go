@@ -236,7 +236,10 @@ type Config struct {
 	// own is answered.
 	AllowConcurrentCalls bool
 	OnConnect            func(*Station)
-	OnDisconnect         func(*Station, error)
+	// OnDisconnect is called when a connection ends, with the reason:
+	// ErrStopped after Stop, ErrReconnectRequested after Reconnect, Run's
+	// ctx.Err() when ctx ends, and otherwise the error that broke it.
+	OnDisconnect func(*Station, error)
 	// OnCallResultError is called when an OCPP 2.1 CSMS reports with a
 	// CALLRESULTERROR that it could not process a CALLRESULT this Station
 	// sent. The message's ID is that of the original CALL. It runs like a
@@ -902,10 +905,11 @@ func (s *Station) Run(ctx context.Context) error {
 
 			attemptErr = <-connectionResult
 			conn.close(attemptErr)
-			// Reported only if Reconnect is what closed it, not Stop or a
-			// failure that happened while it was waiting to.
-			if errors.Is(conn.cause, ErrReconnectRequested) {
-				attemptErr = ErrReconnectRequested
+			// If the Station closed it itself, attemptErr is only the read
+			// failing afterwards; report why it was closed.
+			if errors.Is(conn.cause, ErrReconnectRequested) || errors.Is(conn.cause, ErrStopped) ||
+				ctx.Err() != nil && errors.Is(conn.cause, ctx.Err()) {
+				attemptErr = conn.cause
 			}
 			graceCtx, graceCancel := context.WithTimeout(context.Background(), disconnectHandlerGrace)
 			_ = conn.waitHandlers(graceCtx)

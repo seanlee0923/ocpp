@@ -16,6 +16,10 @@ the same major version.
   `TypeConstraintViolation`, `OccurrenceConstraintViolation`,
   `PropertyConstraintViolation` or `FormatViolation` (with OCPP 1.6's spellings
   on 1.6). ([#25](https://github.com/seanlee0923/ocpp/issues/25))
+- Fixed `station`'s `OnDisconnect` receiving a read error such as `use of closed
+  network connection` after `Stop` or context cancellation. It now receives
+  `ErrStopped` or `ctx.Err()`.
+  ([#26](https://github.com/seanlee0923/ocpp/issues/26))
 
 ## [0.7.0] - 2026-12-11
 
