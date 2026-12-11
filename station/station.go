@@ -177,7 +177,7 @@ type Config struct {
 	Identity        string
 	Version         protocol.Version
 	BasicAuth       *BasicCredentials // nil = no Authorization header
-	TLSConfig       *tls.Config       // nil = ws://; non-nil enables wss:// (set Certificates here for mTLS)
+	TLSConfig       *tls.Config       // for a wss:// URL; nil = Go's defaults (set Certificates for mTLS)
 	ReconnectPolicy *ReconnectPolicy  // nil = do not auto-reconnect
 	// CallTimeout bounds an outbound Call whose ctx has no deadline, and each
 	// inbound handler invocation. Default: 30s.
