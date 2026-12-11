@@ -184,6 +184,14 @@ JSON Schema를 기준으로 생성했습니다. 생성 후 원본 JSON과 생성
 - OCPP 1.6 Security Whitepaper edition 4 `JSON_schemas.zip` SHA-256:
   `5c69b84a5b4efe99d90a6c432034f726894c51a02203c274c00c361caf15a889`
 
+OCA는 errata를 낼 때마다 2.0.1/2.1의 전체 ZIP을 교체하므로 지금 내려받으면 위 값과
+다를 수 있습니다. 그 안의 JSON Schema ZIP은 바뀌지 않았습니다.
+
+- OCPP 2.0.1 `OCPP-2.0.1_part3_JSON_schemas.zip`:
+  `6279c40b74929cce7fca439622194a8890a0d250de5665f3e4d80ef8529c51ce`
+- OCPP 2.1 `OCPP-2.1_part3_JSON_schemas.zip`:
+  `af012407f31f6e24600068c0f96759115a40eadcacb48e0a10eae8ccaf1cc499`
+
 생성 당시 파일 수는 OCPP 1.6 56개, OCPP 2.0.1 128개, OCPP 2.1 181개였으며,
 각 파일은 공식 ZIP과 byte 단위로 일치함을 확인했습니다. 이후 Security Whitepaper
 스키마에서 `v16`에 22개를 추가했습니다. OCPP와 원본 Schema의

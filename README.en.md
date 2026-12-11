@@ -192,6 +192,15 @@ from the repository.
 - OCPP 1.6 Security Whitepaper edition 4 `JSON_schemas.zip` SHA-256:
   `5c69b84a5b4efe99d90a6c432034f726894c51a02203c274c00c361caf15a889`
 
+OCA replaces the whole 2.0.1 and 2.1 ZIPs with every errata release, so a
+download made now may not match the values above. The JSON Schema ZIPs inside
+have not changed.
+
+- OCPP 2.0.1 `OCPP-2.0.1_part3_JSON_schemas.zip`:
+  `6279c40b74929cce7fca439622194a8890a0d250de5665f3e4d80ef8529c51ce`
+- OCPP 2.1 `OCPP-2.1_part3_JSON_schemas.zip`:
+  `af012407f31f6e24600068c0f96759115a40eadcacb48e0a10eae8ccaf1cc499`
+
 At generation time there were 56 OCPP 1.6 files, 128 OCPP 2.0.1 files, and
 181 OCPP 2.1 files, each verified byte-for-byte identical to the official
 ZIP contents. 22 files were later added to `v16` from the Security Whitepaper
