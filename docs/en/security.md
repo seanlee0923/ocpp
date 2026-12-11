@@ -84,3 +84,45 @@ server, err := csms.New(csms.Config{
     },
 })
 ```
+
+Without a `HandshakeLimiter` (the default) connection attempts are not limited.
+
+### Behind a load balancer or proxy
+
+> **Note:** `NewIPRateLimiter` tells clients apart by the TCP peer address
+> (`RemoteAddr`). Behind a load balancer or proxy, every charging station appears
+> to have that one address and they share a single limit, so after a restart,
+> when they all reconnect at once, most of them may get `429 Too Many Requests`.
+> This does not apply to an L4 load balancer that preserves the source address.
+
+The library does not read `X-Forwarded-For`: a client can put anything in it, and
+only your deployment knows which proxy to trust. It does pass you the request
+headers, so wrap the limiter.
+
+```go
+limiter, err := csms.NewIPRateLimiter(20, time.Minute)
+if err != nil {
+    return err
+}
+
+behindLB := csms.HandshakeLimiterFunc(func(ctx context.Context, attempt csms.HandshakeAttempt) bool {
+    if values := attempt.Header.Values("X-Forwarded-For"); len(values) > 0 {
+        // The rightmost value was added by our load balancer.
+        // The ones to its left can be forged by the client.
+        parts := strings.Split(values[len(values)-1], ",")
+        attempt.RemoteAddr = strings.TrimSpace(parts[len(parts)-1])
+    }
+    return limiter.Allow(ctx, attempt)
+})
+
+server, err := csms.New(csms.Config{
+    Router:   router,
+    Security: csms.SecurityConfig{HandshakeLimiter: behindLB},
+})
+```
+
+This is safe only if the server can be reached **through the load balancer
+alone**, with a single proxy in front; with direct access, a client can forge the
+header to avoid the limit. You can also limit by charging station identity
+(`attempt.Identity`) instead, or leave this off and use the load balancer's own
+rate limiting.

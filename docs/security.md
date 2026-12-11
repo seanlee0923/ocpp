@@ -78,3 +78,41 @@ server, err := csms.New(csms.Config{
     },
 })
 ```
+
+`HandshakeLimiter`를 설정하지 않으면(기본) 접속 제한은 없습니다.
+
+### 로드 밸런서나 프록시 뒤에서
+
+> **주의:** `NewIPRateLimiter`는 TCP 접속의 상대 주소(`RemoteAddr`)로 구분합니다. 앞에 로드
+> 밸런서나 프록시가 있으면 모든 충전기가 그 IP 하나로 보여 제한을 함께 나눠 씁니다. 서버를
+> 재시작해 충전기들이 한꺼번에 접속하면 대부분이 `429 Too Many Requests`를 받을 수 있습니다.
+> 원본 IP를 그대로 넘기는 L4 로드 밸런서라면 해당하지 않습니다.
+
+라이브러리는 `X-Forwarded-For`를 읽지 않습니다. 클라이언트가 지어낼 수 있는 값이라, 어떤
+프록시를 믿을지는 배포 환경만 알기 때문입니다. 대신 요청 header를 넘겨주므로 감싸서 씁니다.
+
+```go
+limiter, err := csms.NewIPRateLimiter(20, time.Minute)
+if err != nil {
+    return err
+}
+
+behindLB := csms.HandshakeLimiterFunc(func(ctx context.Context, attempt csms.HandshakeAttempt) bool {
+    if values := attempt.Header.Values("X-Forwarded-For"); len(values) > 0 {
+        // 맨 오른쪽이 우리 로드 밸런서가 붙인 값이다.
+        // 그 왼쪽 값들은 클라이언트가 위조할 수 있다.
+        parts := strings.Split(values[len(values)-1], ",")
+        attempt.RemoteAddr = strings.TrimSpace(parts[len(parts)-1])
+    }
+    return limiter.Allow(ctx, attempt)
+})
+
+server, err := csms.New(csms.Config{
+    Router:   router,
+    Security: csms.SecurityConfig{HandshakeLimiter: behindLB},
+})
+```
+
+이 예시는 서버에 **로드 밸런서를 거쳐서만** 접근할 수 있고, 앞단의 프록시가 하나일 때
+안전합니다. 직접 접근이 가능하면 header를 위조해 제한을 피할 수 있습니다. IP 대신 충전기
+identity(`attempt.Identity`)로 제한하거나, 끄고 로드 밸런서의 제한 기능을 써도 됩니다.
