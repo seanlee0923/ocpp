@@ -19,6 +19,12 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
   쓰면 실패가 보고되지 않던 문제를 해결한다.
   ([#27](https://github.com/seanlee0923/ocpp/issues/27))
 
+### Fixed
+
+- TCP 연결이 맺어지는 순간이나 맺는 중에 `Stop`(또는 context 취소)하면 `Run`이
+  `HandshakeTimeout`(기본 10초)까지 반환하지 않던 문제 수정.
+  ([#31](https://github.com/seanlee0923/ocpp/issues/31))
+
 ### Changed
 
 - `station.New`가 `SetURL`처럼 URL을 검사한다. `ws://`/`wss://`가 아니거나 계정 정보,

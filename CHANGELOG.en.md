@@ -20,6 +20,12 @@ the same major version.
   fails. With a `ReconnectPolicy`, failures were not reported before.
   ([#27](https://github.com/seanlee0923/ocpp/issues/27))
 
+### Fixed
+
+- Fixed `Run` not returning until `HandshakeTimeout` (10s by default) when
+  `Stop` was called, or the context canceled, while the TCP connection was being
+  established. ([#31](https://github.com/seanlee0923/ocpp/issues/31))
+
 ### Changed
 
 - `station.New` now checks the URL as `SetURL` does: anything but a `ws://` or

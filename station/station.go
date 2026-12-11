@@ -981,13 +981,17 @@ func (s *Station) wait(ctx context.Context, stop <-chan struct{}, delay time.Dur
 	}
 }
 
-// dial connects to the CSMS. Stop or ctx must interrupt a handshake in
-// progress, but gorilla/websocket's DialContext only honors ctx's deadline,
-// not cancellation. So dial keeps the raw net.Conn and closes it.
+// dial connects to the CSMS. Stop or ctx must interrupt it, but
+// gorilla/websocket's DialContext only honors ctx's deadline during the
+// handshake, not cancellation. So dial keeps the raw net.Conn and closes it.
 func (s *Station) dial(ctx context.Context, stop <-chan struct{}) (*stationConn, error) {
 	settings := s.currentSettings()
+	// Canceled by Stop too, to interrupt a TCP connect in progress.
+	dialCtx, cancelDial := context.WithCancel(ctx)
+	defer cancelDial()
 	var mu sync.Mutex
 	var rawConn net.Conn
+	interrupted := false
 	done := make(chan struct{})
 	defer close(done)
 	go func() {
@@ -997,11 +1001,13 @@ func (s *Station) dial(ctx context.Context, stop <-chan struct{}) (*stationConn,
 		case <-done:
 			return
 		}
+		cancelDial()
 		mu.Lock()
+		defer mu.Unlock()
+		interrupted = true
 		if rawConn != nil {
 			_ = rawConn.Close()
 		}
-		mu.Unlock()
 	}()
 
 	dialer := websocket.Dialer{
@@ -1014,8 +1020,13 @@ func (s *Station) dial(ctx context.Context, stop <-chan struct{}) (*stationConn,
 				return nil, err
 			}
 			mu.Lock()
+			defer mu.Unlock()
+			// The interruption may have come before there was anything to close.
+			if interrupted {
+				_ = conn.Close()
+				return nil, net.ErrClosed
+			}
 			rawConn = conn
-			mu.Unlock()
 			return conn, nil
 		},
 	}
@@ -1025,7 +1036,7 @@ func (s *Station) dial(ctx context.Context, stop <-chan struct{}) (*stationConn,
 		request.SetBasicAuth(settings.basicAuth.Username, settings.basicAuth.Password)
 	}
 	target := strings.TrimSuffix(settings.url, "/") + "/" + url.PathEscape(s.config.Identity)
-	conn, response, err := dialer.DialContext(ctx, target, header)
+	conn, response, err := dialer.DialContext(dialCtx, target, header)
 	if err != nil {
 		if response != nil && errors.Is(err, websocket.ErrBadHandshake) {
 			return nil, &HandshakeError{StatusCode: response.StatusCode, Header: response.Header, cause: err}
