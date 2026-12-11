@@ -68,9 +68,9 @@ func TestDecodePayloadRejectsNonConcreteTypeParameters(t *testing.T) {
 // ExampleDecodePayload reads a typed request inside router middleware, which
 // receives the raw payload before csms.Handle has validated or decoded it.
 func ExampleDecodePayload() {
-	auditEVChargingNeeds := func(version protocol.Version, action string, next csms.Handler) csms.Handler {
+	auditEVChargingNeeds := func(route csms.Route, next csms.Handler) csms.Handler {
 		return func(ctx context.Context, session *csms.Session, payload json.RawMessage) (any, error) {
-			if version == protocol.OCPP201 && action == "NotifyEVChargingNeeds" {
+			if route.Version == protocol.OCPP201 && route.Action == "NotifyEVChargingNeeds" {
 				request, err := protocol.DecodePayload[v201.NotifyEVChargingNeedsRequest](payload)
 				if err == nil {
 					fmt.Println("evseId", request.EVSEID)
@@ -84,7 +84,8 @@ func ExampleDecodePayload() {
 	router.Use(auditEVChargingNeeds)
 
 	// The middleware runs like this for an inbound CALL:
-	handler := auditEVChargingNeeds(protocol.OCPP201, "NotifyEVChargingNeeds", func(context.Context, *csms.Session, json.RawMessage) (any, error) {
+	route := csms.Route{Version: protocol.OCPP201, Action: "NotifyEVChargingNeeds", MessageType: protocol.CallType}
+	handler := auditEVChargingNeeds(route, func(context.Context, *csms.Session, json.RawMessage) (any, error) {
 		return nil, nil
 	})
 	_, _ = handler(context.Background(), nil, json.RawMessage(`{"evseId":1.0,"chargingNeeds":{"requestedEnergyTransfer":"DC"}}`))

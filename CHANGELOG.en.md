@@ -28,6 +28,10 @@ the same major version.
 
 ### Changed
 
+- **Breaking:** `csms.Middleware` is now `func(csms.Route, Handler) Handler`
+  instead of `func(protocol.Version, string, Handler) Handler`. `Route` has
+  `Version`, `Action` and `MessageType` (CALL or SEND).
+  ([#32](https://github.com/seanlee0923/ocpp/issues/32))
 - `station.New` now checks the URL as `SetURL` does: anything but a `ws://` or
   `wss://` address, or one with credentials, a query or a fragment, is an error
   before any connection is attempted.

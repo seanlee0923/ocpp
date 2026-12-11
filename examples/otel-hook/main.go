@@ -33,10 +33,10 @@ import (
 // not create a persistent per-value time series, so it's fine to attach the
 // charging station identity here.
 func tracingMiddleware(tracer oteltrace.Tracer) csms.Middleware {
-	return func(version protocol.Version, action string, next csms.Handler) csms.Handler {
+	return func(route csms.Route, next csms.Handler) csms.Handler {
 		return func(ctx context.Context, session *csms.Session, payload json.RawMessage) (any, error) {
-			ctx, span := tracer.Start(ctx, action, oteltrace.WithAttributes(
-				attribute.String("ocpp.version", string(version)),
+			ctx, span := tracer.Start(ctx, route.Action, oteltrace.WithAttributes(
+				attribute.String("ocpp.version", string(route.Version)),
 				attribute.String("ocpp.identity", session.Identity()),
 			))
 			defer span.End()

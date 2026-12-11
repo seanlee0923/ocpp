@@ -68,8 +68,9 @@ OCPP 2.1 SEND is registered with `csms.HandleSend`. Since SEND has no
 protocol response, validation or handler errors can only be observed through
 `csms.Logger` and `csms.Metrics` (`MetricSendDropped`).
 
-Router middleware wraps handlers in registration order; when multiple
-profiles share a Router, middleware must check the version it receives.
+Router middleware wraps handlers in registration order. The `csms.Route` it
+receives holds the version, Action and message type (CALL or SEND); when
+multiple profiles share a Router, middleware must check the version.
 Middleware can construct a new `ctx` and pass it to the next handler, so
 tracing (e.g. OpenTelemetry) can be wired up as middleware with no dedicated
 hook needed — see [`examples/otel-hook`](../../examples/otel-hook).

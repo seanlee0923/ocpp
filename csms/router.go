@@ -25,7 +25,20 @@ type Handler func(context.Context, *Session, json.RawMessage) (any, error)
 // already received the successful response.
 type AfterHandler func(context.Context, *Session, json.RawMessage, any) error
 
-type Middleware func(protocol.Version, string, Handler) Handler
+// Route says what a handler wrapped by a Middleware is registered for. Use
+// field names when constructing one: fields may be added.
+type Route struct {
+	Version protocol.Version
+	Action  string
+	// MessageType is protocol.CallType, or protocol.SendType for a handler
+	// registered with HandleSend.
+	MessageType protocol.MessageTypeID
+}
+
+// Middleware wraps the handler of route, typically by returning a Handler
+// that does something around next. Returning nil leaves the message without a
+// handler.
+type Middleware func(route Route, next Handler) Handler
 
 // messageKind distinguishes a CALL-answering registration from a SEND
 // (fire-and-forget) one, so a CALL frame can never reach a SEND-only
@@ -154,8 +167,12 @@ func (r *Router) lookup(version protocol.Version, action string, kind messageKin
 	handler := entry.handler
 	middleware := append([]Middleware(nil), r.middleware...)
 	r.mu.RUnlock()
+	route := Route{Version: version, Action: action, MessageType: protocol.CallType}
+	if kind == sendKind {
+		route.MessageType = protocol.SendType
+	}
 	for index := len(middleware) - 1; index >= 0; index-- {
-		handler = middleware[index](version, action, handler)
+		handler = middleware[index](route, handler)
 		if handler == nil {
 			return nil, false
 		}

@@ -21,7 +21,7 @@ func BenchmarkRouterLookup(b *testing.B) {
 				b.Fatal(err)
 			}
 			for i := 0; i < middlewareCount; i++ {
-				router.Use(func(_ protocol.Version, _ string, next Handler) Handler {
+				router.Use(func(_ Route, next Handler) Handler {
 					return func(ctx context.Context, session *Session, raw json.RawMessage) (any, error) {
 						return next(ctx, session, raw)
 					}

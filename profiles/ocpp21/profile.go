@@ -369,8 +369,9 @@ func (profile *Profile) stateFor(session *csms.Session) *sessionState {
 	return state
 }
 
-func (profile *Profile) registrationMiddleware(version protocol.Version, action string, next csms.Handler) csms.Handler {
-	if version != protocol.OCPP21 || action == "BootNotification" {
+func (profile *Profile) registrationMiddleware(route csms.Route, next csms.Handler) csms.Handler {
+	action := route.Action
+	if route.Version != protocol.OCPP21 || action == "BootNotification" {
 		return next
 	}
 	return func(ctx context.Context, session *csms.Session, payload json.RawMessage) (any, error) {

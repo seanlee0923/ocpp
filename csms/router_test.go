@@ -82,8 +82,8 @@ func TestRouterZeroValueIsUsable(t *testing.T) {
 
 func TestRouterMiddlewareRunsOutsideLock(t *testing.T) {
 	router := NewRouter()
-	router.Use(func(_ protocol.Version, _ string, next Handler) Handler {
-		router.Use(func(_ protocol.Version, _ string, nested Handler) Handler { return nested })
+	router.Use(func(_ Route, next Handler) Handler {
+		router.Use(func(_ Route, nested Handler) Handler { return nested })
 		return next
 	})
 	if err := router.Handle(protocol.OCPP16, "Heartbeat", func(context.Context, *Session, json.RawMessage) (any, error) {
@@ -105,7 +105,7 @@ func TestRouterMiddlewareRunsOutsideLock(t *testing.T) {
 
 func TestRouterRejectsMiddlewareThatReturnsNilHandler(t *testing.T) {
 	router := NewRouter()
-	router.Use(func(protocol.Version, string, Handler) Handler { return nil })
+	router.Use(func(Route, Handler) Handler { return nil })
 	if err := router.Handle(protocol.OCPP16, "Heartbeat", func(context.Context, *Session, json.RawMessage) (any, error) {
 		return nil, nil
 	}); err != nil {
