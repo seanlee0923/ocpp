@@ -9,6 +9,12 @@ the same major version.
 
 ## [Unreleased]
 
+### Added
+
+- Added `station.ErrInvalidConfiguration`, so configuration errors from `New`,
+  `SetURL` and `SetKeepalive` can be matched with `errors.Is`.
+  ([#29](https://github.com/seanlee0923/ocpp/issues/29))
+
 ## [0.7.1] - 2026-12-11
 
 ### Fixed

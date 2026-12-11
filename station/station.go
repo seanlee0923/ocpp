@@ -52,7 +52,14 @@ var (
 	ErrInvalidHandlerRegistration = errors.New("station: invalid handler registration")
 	ErrAlreadyRunning             = errors.New("station: Run is already in progress")
 	ErrReconnectRequested         = errors.New("station: reconnect requested")
+	// ErrInvalidConfiguration is wrapped by the errors of New and of the
+	// Station's Set methods.
+	ErrInvalidConfiguration = errors.New("station: invalid configuration")
 )
+
+func invalidConfiguration(format string, args ...any) error {
+	return fmt.Errorf("%w: "+format, append([]any{ErrInvalidConfiguration}, args...)...)
+}
 
 // ConnectionState is the current state of a Station's connection to its
 // configured CSMS.
@@ -234,57 +241,57 @@ type Config struct {
 
 func (config Config) validate() error {
 	if config.URL == "" {
-		return fmt.Errorf("station: URL is required")
+		return invalidConfiguration("URL is required")
 	}
 	if config.Identity == "" {
-		return fmt.Errorf("station: Identity is required")
+		return invalidConfiguration("Identity is required")
 	}
 	if config.Version == "" {
-		return fmt.Errorf("station: Version is required")
+		return invalidConfiguration("Version is required")
 	}
 	if !config.Version.Valid() {
-		return fmt.Errorf("station: unsupported OCPP version %q", config.Version)
+		return invalidConfiguration("unsupported OCPP version %q", config.Version)
 	}
 	if config.CallTimeout < 0 {
-		return fmt.Errorf("station: CallTimeout must not be negative")
+		return invalidConfiguration("CallTimeout must not be negative")
 	}
 	if config.MaxPendingCalls < 0 {
-		return fmt.Errorf("station: MaxPendingCalls must not be negative")
+		return invalidConfiguration("MaxPendingCalls must not be negative")
 	}
 	if config.MaxConcurrentHandlers < 0 {
-		return fmt.Errorf("station: MaxConcurrentHandlers must not be negative")
+		return invalidConfiguration("MaxConcurrentHandlers must not be negative")
 	}
 	if config.MaxQueuedHandlers < 0 {
-		return fmt.Errorf("station: MaxQueuedHandlers must not be negative")
+		return invalidConfiguration("MaxQueuedHandlers must not be negative")
 	}
 	if config.HandshakeTimeout < 0 {
-		return fmt.Errorf("station: HandshakeTimeout must not be negative")
+		return invalidConfiguration("HandshakeTimeout must not be negative")
 	}
 	if config.WriteTimeout < 0 {
-		return fmt.Errorf("station: WriteTimeout must not be negative")
+		return invalidConfiguration("WriteTimeout must not be negative")
 	}
 	if config.ReadLimit < 0 {
-		return fmt.Errorf("station: ReadLimit must not be negative")
+		return invalidConfiguration("ReadLimit must not be negative")
 	}
 	if config.PingInterval < 0 {
-		return fmt.Errorf("station: PingInterval must not be negative")
+		return invalidConfiguration("PingInterval must not be negative")
 	}
 	if config.PongTimeout < 0 {
-		return fmt.Errorf("station: PongTimeout must not be negative")
+		return invalidConfiguration("PongTimeout must not be negative")
 	}
 	// Mirrors csms.New's equivalent check: with a PongTimeout at or below
 	// PingInterval, the deadline expires before the first ping it is
 	// supposed to be waiting on could ever be answered, so the connection
 	// would be torn down on a perfectly healthy CSMS.
 	if config.PingInterval > 0 && config.PongTimeout > 0 && config.PongTimeout <= config.PingInterval {
-		return fmt.Errorf("station: PongTimeout must be greater than PingInterval")
+		return invalidConfiguration("PongTimeout must be greater than PingInterval")
 	}
 	if config.ReconnectPolicy != nil {
 		if config.ReconnectPolicy.InitialDelay < 0 || config.ReconnectPolicy.MaxDelay < 0 {
-			return fmt.Errorf("station: ReconnectPolicy delays must not be negative")
+			return invalidConfiguration("ReconnectPolicy delays must not be negative")
 		}
 		if multiplier := config.ReconnectPolicy.Multiplier; math.IsNaN(multiplier) || math.IsInf(multiplier, 0) {
-			return fmt.Errorf("station: ReconnectPolicy.Multiplier must not be NaN or infinite")
+			return invalidConfiguration("ReconnectPolicy.Multiplier must not be NaN or infinite")
 		}
 	}
 	return nil

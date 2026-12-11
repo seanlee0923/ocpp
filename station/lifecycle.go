@@ -3,7 +3,6 @@ package station
 import (
 	"context"
 	"crypto/tls"
-	"fmt"
 	"net/url"
 	"time"
 )
@@ -29,12 +28,12 @@ func (s *Station) currentSettings() dialSettings {
 func (s *Station) SetURL(endpoint string) error {
 	parsed, err := url.Parse(endpoint)
 	if err != nil || (parsed.Scheme != "ws" && parsed.Scheme != "wss") || parsed.Host == "" {
-		return fmt.Errorf("station: URL must be a ws:// or wss:// address")
+		return invalidConfiguration("URL must be a ws:// or wss:// address")
 	}
 	// The identity is appended to the path, and the WebSocket dialer refuses
 	// credentials in a URL, so none of these could ever be dialed.
 	if parsed.User != nil || parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" {
-		return fmt.Errorf("station: URL must not contain credentials, a query or a fragment; use SetBasicAuth for credentials")
+		return invalidConfiguration("URL must not contain credentials, a query or a fragment; use SetBasicAuth for credentials")
 	}
 	s.settingsMu.Lock()
 	defer s.settingsMu.Unlock()
@@ -70,10 +69,10 @@ func (s *Station) SetTLSConfig(config *tls.Config) {
 // connection; call Reconnect to apply it now.
 func (s *Station) SetKeepalive(pingInterval, pongTimeout time.Duration) error {
 	if pingInterval < 0 || pongTimeout < 0 {
-		return fmt.Errorf("station: PingInterval and PongTimeout must not be negative")
+		return invalidConfiguration("PingInterval and PongTimeout must not be negative")
 	}
 	if pingInterval > 0 && pongTimeout > 0 && pongTimeout <= pingInterval {
-		return fmt.Errorf("station: PongTimeout must be greater than PingInterval")
+		return invalidConfiguration("PongTimeout must be greater than PingInterval")
 	}
 	s.settingsMu.Lock()
 	defer s.settingsMu.Unlock()

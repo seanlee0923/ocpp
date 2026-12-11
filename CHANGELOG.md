@@ -9,6 +9,11 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ## [Unreleased]
 
+### Added
+
+- `station.ErrInvalidConfiguration` — `New`, `SetURL`, `SetKeepalive`의 설정 오류를
+  `errors.Is`로 구분할 수 있다. ([#29](https://github.com/seanlee0923/ocpp/issues/29))
+
 ## [0.7.1] - 2026-12-11
 
 ### Fixed
