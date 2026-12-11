@@ -49,7 +49,7 @@ CALLERROR로도 알립니다. OCPP 2.1의 `CALLRESULTERROR`는 `Config.OnCallRes
 
 ## 분기할 수 있는 오류
 
-분기 가능한 주요 오류:
+### 서버 (`csms`)
 
 - `csms.ErrInvalidConfiguration`
 - `csms.ErrInvalidHandlerRegistration`
@@ -58,6 +58,22 @@ CALLERROR로도 알립니다. OCPP 2.1의 `CALLRESULTERROR`는 `Config.OnCallRes
 - `csms.ErrDuplicateUniqueID`
 - `csms.ErrTooManyPendingCalls`
 - `csms.ErrSessionClosed`, `csms.ErrSessionReplaced`, `csms.ErrServerShutdown`
+- `csms.ErrPongTimeout`, `csms.ErrIdleTimeout`
+- `csms.ErrHandlerQueueFull`
+- `csms.ErrAuthenticationFailed`, `csms.ErrAuthenticationUnavailable` (`Authenticator`가 반환)
+
+### 충전기 (`station`)
+
+- `station.ErrInvalidConfiguration`
+- `station.ErrInvalidHandlerRegistration`, `station.ErrHandlerAlreadyRegistered`
+- `station.ErrUniqueIDGeneration`, `station.ErrDuplicateUniqueID`
+- `station.ErrTooManyPendingCalls`
+- `station.ErrNotConnected`
+- `station.ErrStopped`, `station.ErrReconnectRequested`, `station.ErrAlreadyRunning`
+- `station.ErrPongTimeout`
+- `*station.HandshakeError` — CSMS가 접속을 거절함 (`errors.As`)
+
 
 오류 비교에는 문자열 대신 `errors.Is`와 `errors.As`를 사용합니다. Charging Station이 보낸
-CALLERROR는 `*csms.RemoteCallError`로 반환되며 `Code`는 `csms.ErrorCode`입니다.
+CALLERROR는 `*csms.RemoteCallError`로(`station`에서는 CSMS가 보낸 것이
+`*station.RemoteCallError`로) 반환되며 `Code`는 `protocol.ErrorCode`입니다.

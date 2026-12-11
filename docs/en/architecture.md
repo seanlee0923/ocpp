@@ -3,7 +3,7 @@
 [한국어](../architecture.md) | **English**
 
 ```text
-Charging Station
+Charging Station (station.Station, or another implementation)
       │ OCPP-J WebSocket
       ▼
   csms.Server ── session, timeout, CALL correlation, shutdown
@@ -34,6 +34,26 @@ used through `csms.Handle` and `csms.Call`.
 `Session` and the underlying WebSocket are owned by the server.
 Applications should use the typed API instead of writing raw frames so that
 pending CALLs, unique IDs, and response correlation stay consistent.
+
+## The station side
+
+```text
+Application ── charging control, metering, stored settings
+      │
+      ▼
+ station.Call / station.Handle ── generated request / confirmation
+      │
+      ▼
+ station.Station ── connection, reconnection, keepalive, CALL correlation
+      │ OCPP-J WebSocket
+      ▼
+CSMS (csms.Server, or another implementation)
+```
+
+`station` shares no code with `csms` beyond the generated types and the
+`protocol` codec. One `Station` is one charging station; running several is up to
+the application. Messages are not kept while disconnected, so an application that
+needs an offline queue implements it.
 
 ## Message types
 

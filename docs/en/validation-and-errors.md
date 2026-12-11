@@ -62,7 +62,7 @@ CALLERROR. An OCPP 2.1 `CALLRESULTERROR` is delivered to
 
 ## Errors you can branch on
 
-Errors that can be branched on:
+### Server (`csms`)
 
 - `csms.ErrInvalidConfiguration`
 - `csms.ErrInvalidHandlerRegistration`
@@ -71,7 +71,23 @@ Errors that can be branched on:
 - `csms.ErrDuplicateUniqueID`
 - `csms.ErrTooManyPendingCalls`
 - `csms.ErrSessionClosed`, `csms.ErrSessionReplaced`, `csms.ErrServerShutdown`
+- `csms.ErrPongTimeout`, `csms.ErrIdleTimeout`
+- `csms.ErrHandlerQueueFull`
+- `csms.ErrAuthenticationFailed`, `csms.ErrAuthenticationUnavailable` (returned by an `Authenticator`)
+
+### Station (`station`)
+
+- `station.ErrInvalidConfiguration`
+- `station.ErrInvalidHandlerRegistration`, `station.ErrHandlerAlreadyRegistered`
+- `station.ErrUniqueIDGeneration`, `station.ErrDuplicateUniqueID`
+- `station.ErrTooManyPendingCalls`
+- `station.ErrNotConnected`
+- `station.ErrStopped`, `station.ErrReconnectRequested`, `station.ErrAlreadyRunning`
+- `station.ErrPongTimeout`
+- `*station.HandshakeError`: the CSMS refused the connection (use `errors.As`)
+
 
 Use `errors.Is` and `errors.As` instead of string comparison. A CALLERROR
-sent by a Charging Station is returned as `*csms.RemoteCallError`, whose
-`Code` is a `csms.ErrorCode`.
+sent by a Charging Station is returned as `*csms.RemoteCallError` (one sent by
+the CSMS to a station as `*station.RemoteCallError`), whose `Code` is a
+`protocol.ErrorCode`.

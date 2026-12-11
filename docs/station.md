@@ -44,6 +44,21 @@ OnConnectError: func(st *station.Station, err error) {
 },
 ```
 
+## 연결이 끝난 이유
+
+`OnDisconnect`는 맺어졌던 연결이 끝날 때 그 이유를 받습니다.
+
+| 상황 | `OnDisconnect`가 받는 에러 |
+|---|---|
+| `Stop()` | `station.ErrStopped` |
+| `Reconnect()` | `station.ErrReconnectRequested` |
+| `Run`에 넘긴 context 종료 | `ctx.Err()` |
+| CSMS가 `PongTimeout` 동안 조용함 | `station.ErrPongTimeout` |
+| 그 밖의 끊김 | 연결을 끊은 에러 |
+
+`Run`은 `Stop`이면 `ErrStopped`, context가 끝나면 `ctx.Err()`를 반환합니다. 그 밖의 에러로
+끝나는 것은 `ReconnectPolicy`가 없을 때뿐입니다.
+
 ## 다시 시작하고 설정 바꾸기
 
 `Stop`한 station은 `Reset`을 부르면 다시 `Run`할 수 있고, 등록한 핸들러는 유지됩니다.

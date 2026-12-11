@@ -7,6 +7,7 @@
 - `ocpp21-csms`: OCPP 2.1 BootNotification과 SEND handler
 - `multi-version`: 세 OCPP 버전을 한 서버에서 처리
 - `outbound-call`: CSMS에서 시작하는 typed Reset CALL
+- `external-data-transfer`: OCPP handler 밖의 HTTP API에서 연결된 충전기에 DataTransfer 전송
 - `duplicate-session`: 기존 identity 연결 교체 정책
 - `basic-auth`: Security Profile 1 인증
 - `tls-basic-auth`: Security Profile 2 TLS와 Basic Auth

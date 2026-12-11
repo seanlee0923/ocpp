@@ -48,6 +48,21 @@ OnConnectError: func(st *station.Station, err error) {
 },
 ```
 
+## Why a connection ended
+
+`OnDisconnect` receives the reason when an established connection ends.
+
+| What happened | Error passed to `OnDisconnect` |
+|---|---|
+| `Stop()` | `station.ErrStopped` |
+| `Reconnect()` | `station.ErrReconnectRequested` |
+| `Run`'s context ended | `ctx.Err()` |
+| The CSMS was silent for `PongTimeout` | `station.ErrPongTimeout` |
+| Anything else | The error that broke the connection |
+
+`Run` returns `ErrStopped` after `Stop`, and `ctx.Err()` when the context ends.
+It returns for any other error only without a `ReconnectPolicy`.
+
 ## Restarting and changing settings
 
 A stopped station can `Run` again after `Reset`, with its handlers kept.

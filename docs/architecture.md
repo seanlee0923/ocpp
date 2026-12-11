@@ -3,7 +3,7 @@
 **한국어** | [English](en/architecture.md)
 
 ```text
-Charging Station
+Charging Station (station.Station, 또는 다른 구현)
       │ OCPP-J WebSocket
       ▼
   csms.Server ── session, timeout, CALL correlation, shutdown
@@ -29,6 +29,26 @@ Application ── DB, cache, queue, authorization, billing, PKI
 
 `Session`과 내부 WebSocket은 서버가 소유한다. 애플리케이션은 raw frame을 쓰지 않고 typed
 API를 사용해야 pending CALL, unique ID와 응답 상관관계가 유지된다.
+
+## 충전기 쪽
+
+```text
+Application ── 충전 제어, 계측, 설정 저장
+      │
+      ▼
+ station.Call / station.Handle ── generated request / confirmation
+      │
+      ▼
+ station.Station ── 접속, 재연결, keepalive, CALL correlation
+      │ OCPP-J WebSocket
+      ▼
+CSMS (csms.Server, 또는 다른 구현)
+```
+
+`station`은 `csms`와 코드를 공유하지 않고, 생성 타입과 `protocol` codec만 함께 쓴다.
+`Station` 하나가 충전기 하나이며, 여러 대를 운영하는 것은 애플리케이션이 관리한다.
+연결이 끊긴 동안의 메시지는 보관하지 않으므로, 오프라인 큐가 필요하면 애플리케이션이
+구현한다.
 
 ## 메시지 타입
 
