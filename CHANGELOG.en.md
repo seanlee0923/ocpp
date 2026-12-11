@@ -9,6 +9,8 @@ the same major version.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-11
+
 ### Fixed
 
 - Fixed `station` dropping the connection without a WebSocket close frame on
@@ -470,7 +472,8 @@ layer.
   helper (`callBooted`). Public method names, signatures, and behavior are
   unchanged.
 
-[Unreleased]: https://github.com/seanlee0923/ocpp/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/seanlee0923/ocpp/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/seanlee0923/ocpp/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/seanlee0923/ocpp/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/seanlee0923/ocpp/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/seanlee0923/ocpp/compare/v0.4.0...v0.5.0
