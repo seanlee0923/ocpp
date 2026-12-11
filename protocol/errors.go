@@ -23,9 +23,12 @@ const (
 	OccurenceConstraintViolation  ErrorCode = "OccurenceConstraintViolation"
 	OccurrenceConstraintViolation ErrorCode = "OccurrenceConstraintViolation"
 	TypeConstraintViolation       ErrorCode = "TypeConstraintViolation"
-	MessageTypeNotSupported       ErrorCode = "MessageTypeNotSupported"
-	RpcFrameworkError             ErrorCode = "RpcFrameworkError"
-	GenericError                  ErrorCode = "GenericError"
+	// Deprecated: the OCPP-J errata removed MessageTypeNotSupported; an unknown
+	// message type is ignored without a response. The library no longer sends
+	// it, but a peer may.
+	MessageTypeNotSupported ErrorCode = "MessageTypeNotSupported"
+	RpcFrameworkError       ErrorCode = "RpcFrameworkError"
+	GenericError            ErrorCode = "GenericError"
 )
 
 // HandlerError is returned by an inbound CALL handler to choose the CALLERROR

@@ -49,7 +49,7 @@ func TestServerNegotiatesAndRoutes(t *testing.T) {
 	}
 }
 
-func TestServerRejectsSendOnPre21Connections(t *testing.T) {
+func TestServerIgnoresSendOnPre21Connections(t *testing.T) {
 	t.Run(string(protocol.OCPP16), func(t *testing.T) {
 		server, err := New(Config{Versions: []protocol.Version{protocol.OCPP16}})
 		if err != nil {
@@ -90,23 +90,34 @@ func TestServerRejectsSendOnPre21Connections(t *testing.T) {
 		if err := conn.WriteMessage(websocket.TextMessage, data); err != nil {
 			t.Fatal(err)
 		}
-		_, response, err := conn.ReadMessage()
-		if err != nil {
-			t.Fatal(err)
-		}
-		decoded, err := protocol.Decode(response)
-		if err != nil {
-			t.Fatal(err)
-		}
-		callError, ok := decoded.(protocol.CallError)
-		if !ok || callError.ID != "send-1" || callError.Code != MessageTypeNotSupported {
-			t.Fatalf("response = %#v, want MessageTypeNotSupported CALLERROR", decoded)
-		}
+		expectNoResponse(t, conn)
 	})
 }
 
-func TestServerReturnsMessageTypeNotSupportedForUnknown20xMessage(t *testing.T) {
-	for _, version := range []protocol.Version{protocol.OCPP201, protocol.OCPP21} {
+// expectNoResponse checks that nothing answered what was sent before: the next
+// message the server sends is the answer to a CALL made now.
+func expectNoResponse(t *testing.T, conn *websocket.Conn) {
+	t.Helper()
+	if err := conn.WriteMessage(websocket.TextMessage, []byte(`[2,"probe","Unregistered",{}]`)); err != nil {
+		t.Fatal(err)
+	}
+	_, response, err := conn.ReadMessage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := protocol.Decode(response)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if decoded.UniqueID() != "probe" {
+		t.Fatalf("response = %s, want only the answer to the probe CALL", response)
+	}
+}
+
+// An unknown message type is ignored without a response, and the connection
+// stays open.
+func TestServerIgnoresUnknownMessageType(t *testing.T) {
+	for _, version := range []protocol.Version{protocol.OCPP16, protocol.OCPP201, protocol.OCPP21} {
 		t.Run(string(version), func(t *testing.T) {
 			server, err := New(Config{Versions: []protocol.Version{version}})
 			if err != nil {
@@ -119,18 +130,7 @@ func TestServerReturnsMessageTypeNotSupportedForUnknown20xMessage(t *testing.T) 
 			if err := conn.WriteMessage(websocket.TextMessage, []byte(`[9,"future-1",{}]`)); err != nil {
 				t.Fatal(err)
 			}
-			_, response, err := conn.ReadMessage()
-			if err != nil {
-				t.Fatal(err)
-			}
-			decoded, err := protocol.Decode(response)
-			if err != nil {
-				t.Fatal(err)
-			}
-			callError, ok := decoded.(protocol.CallError)
-			if !ok || callError.ID != "future-1" || callError.Code != MessageTypeNotSupported {
-				t.Fatalf("response = %#v, want MessageTypeNotSupported CALLERROR", decoded)
-			}
+			expectNoResponse(t, conn)
 		})
 	}
 }

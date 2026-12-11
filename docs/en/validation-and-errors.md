@@ -55,9 +55,8 @@ one for the `RemoteCallError` a peer sends (`protocol.HandlerError`,
 ## Protocol-level handling
 
 An invalid confirmation is converted into `InternalError`. An unknown
-MessageType is ignored, as OCPP-J requires, and the connection stays open;
-on OCPP 2.0.1/2.1 it is also reported with a `MessageTypeNotSupported`
-CALLERROR. An OCPP 2.1 `CALLRESULTERROR` is delivered to
+MessageType is ignored without a response, as OCPP-J requires, and the
+connection stays open. An OCPP 2.1 `CALLRESULTERROR` is delivered to
 `Config.OnCallResultError`.
 
 ## Errors you can branch on

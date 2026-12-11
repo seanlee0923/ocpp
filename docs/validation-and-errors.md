@@ -43,8 +43,7 @@ handler에서 반환하는 `CallError`와 상대가 보낸 `RemoteCallError`는 
 ## 프로토콜 수준의 처리
 
 잘못된 confirmation은 `InternalError`로 변환됩니다. 알 수 없는 MessageType은 OCPP-J
-규정대로 무시하며 연결을 유지합니다. OCPP 2.0.1/2.1에서는 `MessageTypeNotSupported`
-CALLERROR로도 알립니다. OCPP 2.1의 `CALLRESULTERROR`는 `Config.OnCallResultError`로
+규정대로 응답 없이 무시하며 연결을 유지합니다. OCPP 2.1의 `CALLRESULTERROR`는 `Config.OnCallResultError`로
 전달됩니다.
 
 ## 분기할 수 있는 오류

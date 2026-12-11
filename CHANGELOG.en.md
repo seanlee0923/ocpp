@@ -22,6 +22,10 @@ the same major version.
 
 ### Fixed
 
+- On OCPP 2.0.1/2.1, an unknown message type is now ignored without a response
+  instead of answered with a `MessageTypeNotSupported` CALLERROR, which the
+  OCPP-J errata removed. `protocol.MessageTypeNotSupported` is deprecated.
+  ([#35](https://github.com/seanlee0923/ocpp/issues/35))
 - Fixed `Run` not returning until `HandshakeTimeout` (10s by default) when
   `Stop` was called, or the context canceled, while the TCP connection was being
   established. ([#31](https://github.com/seanlee0923/ocpp/issues/31))

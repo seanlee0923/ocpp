@@ -299,7 +299,7 @@ func TestStationCallErrorCodeMatchesOCPPVersion(t *testing.T) {
 		{"1.6 rejects FormatViolation", protocol.OCPP16, "FormatViolation", csms.InternalError},
 		{"1.6 accepts FormationViolation", protocol.OCPP16, "FormationViolation", csms.FormationViolation},
 		{"2.0.1 rejects FormationViolation", protocol.OCPP201, "FormationViolation", csms.InternalError},
-		{"2.0.1 accepts MessageTypeNotSupported", protocol.OCPP201, "MessageTypeNotSupported", csms.MessageTypeNotSupported},
+		{"2.0.1 accepts MessageTypeNotSupported", protocol.OCPP201, "MessageTypeNotSupported", csms.MessageTypeNotSupported}, //nolint:staticcheck // deprecated, still accepted
 		{"2.1 rejects misspelled OccurenceConstraintViolation", protocol.OCPP21, "OccurenceConstraintViolation", csms.InternalError},
 		{"2.1 accepts RpcFrameworkError", protocol.OCPP21, "RpcFrameworkError", csms.RpcFrameworkError},
 	}
@@ -1597,16 +1597,14 @@ func TestStationDisconnectsOnMalformedFrame(t *testing.T) {
 	}
 }
 
-// TestStationRespondsToUnsupportedMessageType proves a well-formed envelope
-// naming an unsupported message type ID (its unique ID survived parsing,
-// unlike TestStationDisconnectsOnMalformedFrame's case) gets a
-// MessageTypeNotSupported CALLERROR preserving that ID, and the connection
-// stays open, for OCPP 2.0.1/2.1 — mirroring csms.Server's own read loop.
-func TestStationRespondsToUnsupportedMessageType(t *testing.T) {
+// TestStationIgnoresUnknownMessageType2x proves a message type the station
+// does not know is ignored without a response on OCPP 2.x, and the connection
+// stays open, mirroring csms.Server.
+func TestStationIgnoresUnknownMessageType2x(t *testing.T) {
 	for _, version := range []protocol.Version{protocol.OCPP201, protocol.OCPP21} {
 		t.Run(string(version), func(t *testing.T) {
 			upgrader := websocket.Upgrader{Subprotocols: []string{string(version)}}
-			verified := make(chan struct{})
+			response := make(chan string, 1)
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				conn, err := upgrader.Upgrade(w, r, nil)
 				if err != nil {
@@ -1614,24 +1612,16 @@ func TestStationRespondsToUnsupportedMessageType(t *testing.T) {
 				}
 				// Deliberately no conn.Close(): see TestStationRejectsBinaryFrames
 				// for why the connection is left open past this handler returning.
-				defer close(verified)
-				if err := conn.WriteMessage(websocket.TextMessage, []byte(`[9,"future-1",{}]`)); err != nil {
-					return
+				for _, frame := range []string{`[9,"future-1",{}]`, `[2,"call-1","Unregistered",{}]`} {
+					if err := conn.WriteMessage(websocket.TextMessage, []byte(frame)); err != nil {
+						return
+					}
 				}
 				_, data, err := conn.ReadMessage()
 				if err != nil {
-					t.Errorf("reading the station's response: %v", err)
 					return
 				}
-				message, err := protocol.Decode(data)
-				if err != nil {
-					t.Error(err)
-					return
-				}
-				callError, ok := message.(protocol.CallError)
-				if !ok || callError.ID != "future-1" || callError.Code != "MessageTypeNotSupported" {
-					t.Errorf("response = %#v, want a MessageTypeNotSupported CALLERROR for id future-1", message)
-				}
+				response <- string(data)
 			}))
 			defer server.Close()
 
@@ -1640,23 +1630,26 @@ func TestStationRespondsToUnsupportedMessageType(t *testing.T) {
 				t.Fatal(err)
 			}
 			runInBackground(t, st)
-			waitConnected(t, st)
 
 			select {
-			case <-verified:
+			case data := <-response:
+				// The first thing sent back answers the CALL, so nothing
+				// answered the unknown frame before it.
+				if !strings.Contains(data, `"call-1","NotImplemented"`) {
+					t.Fatalf("first response = %s, want the CALLERROR for call-1", data)
+				}
 			case <-time.After(2 * time.Second):
 				t.Fatal("server never received the station's response")
 			}
 			if st.State() != station.Connected {
-				t.Fatalf("state after an unsupported message type = %v, want Connected", st.State())
+				t.Fatalf("state after an unknown message type = %v, want Connected", st.State())
 			}
 		})
 	}
 }
 
-// TestStationIgnoresUnsupportedMessageTypeUnder16 proves OCPP 1.6, which has
-// no MessageTypeNotSupported code, drops the frame without answering and
-// keeps the connection, as OCPP-J requires. SEND and CALLRESULTERROR are
+// TestStationIgnoresUnsupportedMessageTypeUnder16 proves OCPP 1.6 drops the
+// frame without answering and keeps the connection, as OCPP-J requires. SEND and CALLRESULTERROR are
 // unknown types before OCPP 2.1.
 func TestStationIgnoresUnsupportedMessageTypeUnder16(t *testing.T) {
 	upgrader := websocket.Upgrader{Subprotocols: []string{string(protocol.OCPP16)}}

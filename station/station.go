@@ -358,7 +358,7 @@ func validCallErrorCode(version protocol.Version, code protocol.ErrorCode) bool 
 		return code == protocol.FormationViolation || code == protocol.OccurenceConstraintViolation
 	}
 	return code == protocol.FormatViolation || code == protocol.OccurrenceConstraintViolation ||
-		code == protocol.MessageTypeNotSupported || code == protocol.RpcFrameworkError
+		code == protocol.MessageTypeNotSupported || code == protocol.RpcFrameworkError //nolint:staticcheck // a handler may still return it
 }
 
 func truncateRunes(value string, limit int) string {
@@ -1107,16 +1107,9 @@ func (s *Station) readLoop(conn *stationConn) error {
 		message, err := protocol.DecodeVersion(s.config.Version, data)
 		if err != nil {
 			// OCPP-J requires ignoring a message type the receiver does not
-			// know, mirroring csms.Server. OCPP 2.x can also say so with a
-			// CALLERROR; 1.6 has no error code for it.
+			// know, without a response, mirroring csms.Server.
 			var unsupported *protocol.UnsupportedMessageTypeError
 			if errors.As(err, &unsupported) {
-				if s.config.Version != protocol.OCPP16 {
-					_ = conn.send(conn.ctx, protocol.CallError{
-						ID: unsupported.ID, Code: "MessageTypeNotSupported",
-						Description: "message type is not supported", Details: json.RawMessage(`{}`),
-					})
-				}
 				continue
 			}
 			if s.config.IgnoreInvalidMessages {

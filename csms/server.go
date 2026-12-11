@@ -59,9 +59,10 @@ const (
 	OccurenceConstraintViolation  = protocol.OccurenceConstraintViolation
 	OccurrenceConstraintViolation = protocol.OccurrenceConstraintViolation
 	TypeConstraintViolation       = protocol.TypeConstraintViolation
-	MessageTypeNotSupported       = protocol.MessageTypeNotSupported
-	RpcFrameworkError             = protocol.RpcFrameworkError
-	GenericError                  = protocol.GenericError
+	// Deprecated: see protocol.MessageTypeNotSupported.
+	MessageTypeNotSupported = protocol.MessageTypeNotSupported //nolint:staticcheck // kept for compatibility
+	RpcFrameworkError       = protocol.RpcFrameworkError
+	GenericError            = protocol.GenericError
 )
 
 // CallError is returned by a handler to choose the CALLERROR that answers a
@@ -776,18 +777,11 @@ func (s *Server) readLoop(session *Session) error {
 }
 
 // ignoreMessage drops a message whose type the session's OCPP version does
-// not define.
+// not define. OCPP-J has no response to it.
 func (s *Server) ignoreMessage(session *Session, unsupported *protocol.UnsupportedMessageTypeError) {
 	record := sessionLogRecord(session, LogWarn, LogMessageIgnored)
 	record.MessageType, record.MessageID, record.Reason = unsupported.Type, unsupported.ID, "unsupported_message_type"
 	s.log(session.Context(), record)
-	if session.version == protocol.OCPP16 {
-		return
-	}
-	_ = session.send(session.Context(), protocol.CallError{
-		ID: unsupported.ID, Code: MessageTypeNotSupported,
-		Description: "message type is not supported", Details: json.RawMessage(`{}`),
-	})
 }
 
 // ignoreInvalidMessage drops a message that is not valid OCPP-J.
