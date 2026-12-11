@@ -6,7 +6,7 @@
 
 Testing an implementation only against itself lets both ends share the same
 misreading, so the library has been connected to OCPP implementations written by
-others. Results as of 2026-12-11, with the `v0.7.1` code.
+others. Results as of 2026-12-11, with the `v0.8.0` code.
 
 | Peer | Kind | Version |
 |---|---|---|

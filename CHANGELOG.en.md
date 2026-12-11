@@ -9,6 +9,12 @@ the same major version.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-11
+
+Cleans up the public API ahead of v1.0.0. **When upgrading from v0.7, read
+"Changed" below:** the types of `csms.Middleware` and `protocol.CallError.Code`
+changed, and `station` keepalive is now on by default.
+
 ### Added
 
 - Added `station.ErrInvalidConfiguration`, so configuration errors from `New`,
@@ -545,7 +551,8 @@ layer.
   helper (`callBooted`). Public method names, signatures, and behavior are
   unchanged.
 
-[Unreleased]: https://github.com/seanlee0923/ocpp/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/seanlee0923/ocpp/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/seanlee0923/ocpp/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/seanlee0923/ocpp/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/seanlee0923/ocpp/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/seanlee0923/ocpp/compare/v0.6.0...v0.6.1
