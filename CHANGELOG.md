@@ -9,6 +9,8 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-11
+
 ### Fixed
 
 - `station.Handle`이 스키마에 맞지 않는 요청에 항상 `InternalError`로 응답하던 문제 수정.
@@ -433,7 +435,8 @@ OCPP 2.1(Edition 2)을 하나의 전송 계층에서 지원합니다.
   공통 제네릭 헬퍼(`callBooted`)로 정리. 공개 메서드 이름·시그니처와 동작은
   변경되지 않았다.
 
-[Unreleased]: https://github.com/seanlee0923/ocpp/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/seanlee0923/ocpp/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/seanlee0923/ocpp/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/seanlee0923/ocpp/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/seanlee0923/ocpp/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/seanlee0923/ocpp/compare/v0.5.1...v0.6.0

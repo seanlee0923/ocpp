@@ -9,6 +9,8 @@ the same major version.
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-11
+
 ### Fixed
 
 - Fixed `station.Handle` answering every request that breaks the schema with
@@ -500,7 +502,8 @@ layer.
   helper (`callBooted`). Public method names, signatures, and behavior are
   unchanged.
 
-[Unreleased]: https://github.com/seanlee0923/ocpp/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/seanlee0923/ocpp/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/seanlee0923/ocpp/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/seanlee0923/ocpp/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/seanlee0923/ocpp/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/seanlee0923/ocpp/compare/v0.5.1...v0.6.0
