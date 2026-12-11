@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/seanlee0923/ocpp/internal/jsonint"
+	"github.com/seanlee0923/ocpp/internal/validation"
 	"github.com/seanlee0923/ocpp/protocol"
 )
 
@@ -14,6 +15,9 @@ import (
 // validated before decode, and the handler's returned confirmation is
 // schema-validated before it is sent back as a CALLRESULT. Handlers are
 // registered on the Station and survive reconnects.
+//
+// A request that breaks the schema does not reach handler: it is answered with
+// a CALLERROR whose code says how, such as TypeConstraintViolation.
 func Handle[Request protocol.Payload, Confirmation protocol.Payload](
 	s *Station,
 	handler func(context.Context, Request) (Confirmation, error),
@@ -45,11 +49,19 @@ func Handle[Request protocol.Payload, Confirmation protocol.Payload](
 	action := request.ActionName()
 	return s.handle(action, func(ctx context.Context, raw json.RawMessage) (json.RawMessage, error) {
 		if err := request.ValidateJSON(raw); err != nil {
-			return nil, fmt.Errorf("station: invalid %s request from CSMS: %w", action, err)
+			return nil, &CallError{
+				Code:        validationErrorCode(request.Version(), err),
+				Description: "request payload does not conform to the OCPP schema",
+				Details:     map[string]any{"error": err.Error()},
+			}
 		}
 		var decoded Request
 		if err := jsonint.Unmarshal(raw, &decoded); err != nil {
-			return nil, fmt.Errorf("station: decode %s request: %w", action, err)
+			return nil, &CallError{
+				Code:        formatViolationCode(request.Version()),
+				Description: "request payload cannot be decoded",
+				Details:     map[string]any{"error": err.Error()},
+			}
 		}
 		response, err := handler(ctx, decoded)
 		if err != nil {
@@ -60,4 +72,31 @@ func Handle[Request protocol.Payload, Confirmation protocol.Payload](
 		}
 		return json.Marshal(response)
 	})
+}
+
+// validationErrorCode mirrors csms's: the CALLERROR code for a request that
+// fails schema validation with err.
+func validationErrorCode(version protocol.Version, err error) protocol.ErrorCode {
+	kind, _ := validation.KindOf(err)
+	switch kind {
+	case validation.PropertyConstraintError:
+		return protocol.PropertyConstraintViolation
+	case validation.OccurrenceConstraintError:
+		// OCPP 1.6 spells this and FormatViolation differently.
+		if version == protocol.OCPP16 {
+			return protocol.OccurenceConstraintViolation
+		}
+		return protocol.OccurrenceConstraintViolation
+	case validation.TypeConstraintError:
+		return protocol.TypeConstraintViolation
+	default:
+		return formatViolationCode(version)
+	}
+}
+
+func formatViolationCode(version protocol.Version) protocol.ErrorCode {
+	if version == protocol.OCPP16 {
+		return protocol.FormationViolation
+	}
+	return protocol.FormatViolation
 }

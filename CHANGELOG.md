@@ -9,6 +9,13 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ## [Unreleased]
 
+### Fixed
+
+- `station.Handle`이 스키마에 맞지 않는 요청에 항상 `InternalError`로 응답하던 문제 수정.
+  `csms.Handle`처럼 `TypeConstraintViolation`, `OccurrenceConstraintViolation`,
+  `PropertyConstraintViolation`, `FormatViolation`(1.6은 해당 철자의 코드)으로 알린다.
+  ([#25](https://github.com/seanlee0923/ocpp/issues/25))
+
 ## [0.7.0] - 2026-12-11
 
 ### Added

@@ -9,6 +9,14 @@ the same major version.
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed `station.Handle` answering every request that breaks the schema with
+  `InternalError`. Like `csms.Handle`, it now answers
+  `TypeConstraintViolation`, `OccurrenceConstraintViolation`,
+  `PropertyConstraintViolation` or `FormatViolation` (with OCPP 1.6's spellings
+  on 1.6). ([#25](https://github.com/seanlee0923/ocpp/issues/25))
+
 ## [0.7.0] - 2026-12-11
 
 ### Added
