@@ -32,6 +32,22 @@ on a connection that drops fails immediately (no offline queueing). Basic
 Auth/TLS (including mTLS) are configured via `Config.BasicAuth`/
 `Config.TLSConfig`.
 
+## Connection failures
+
+`OnConnectError` is called each time an attempt to connect fails. If the CSMS
+refused it with an HTTP response, a `*station.HandshakeError` holds the status.
+With a `ReconnectPolicy`, `Run` keeps retrying, so this is where you learn of the
+failure.
+
+```go
+OnConnectError: func(st *station.Station, err error) {
+    var refused *station.HandshakeError
+    if errors.As(err, &refused) && refused.StatusCode == http.StatusUnauthorized {
+        log.Print("the password was rejected")
+    }
+},
+```
+
 ## Restarting and changing settings
 
 A stopped station can `Run` again after `Reset`, with its handlers kept.

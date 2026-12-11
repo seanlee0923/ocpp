@@ -13,6 +13,11 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 - `station.ErrInvalidConfiguration` — `New`, `SetURL`, `SetKeepalive`의 설정 오류를
   `errors.Is`로 구분할 수 있다. ([#29](https://github.com/seanlee0923/ocpp/issues/29))
+- `station.HandshakeError` — CSMS가 접속을 거절하면 HTTP 상태 코드(예: 401)와 header를
+  알 수 있다.
+- `station.Config.OnConnectError` — 접속 시도가 실패할 때마다 호출된다. `ReconnectPolicy`를
+  쓰면 실패가 보고되지 않던 문제를 해결한다.
+  ([#27](https://github.com/seanlee0923/ocpp/issues/27))
 
 ### Changed
 

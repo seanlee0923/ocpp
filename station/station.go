@@ -57,6 +57,21 @@ var (
 	ErrInvalidConfiguration = errors.New("station: invalid configuration")
 )
 
+// HandshakeError reports that the CSMS answered the WebSocket handshake with
+// an HTTP response instead of accepting it. Run returns it, and OnConnectError
+// receives it; use errors.As.
+type HandshakeError struct {
+	StatusCode int         // such as 401 for wrong credentials
+	Header     http.Header // the response's, such as Retry-After
+	cause      error
+}
+
+func (e *HandshakeError) Error() string {
+	return fmt.Sprintf("station: CSMS refused the connection: HTTP %d %s", e.StatusCode, http.StatusText(e.StatusCode))
+}
+
+func (e *HandshakeError) Unwrap() error { return e.cause }
+
 func invalidConfiguration(format string, args ...any) error {
 	return fmt.Errorf("%w: "+format, append([]any{ErrInvalidConfiguration}, args...)...)
 }
@@ -213,6 +228,9 @@ type Config struct {
 	// own is answered.
 	AllowConcurrentCalls bool
 	OnConnect            func(*Station)
+	// OnConnectError is called when an attempt to connect fails, before any
+	// retry. The error is a *HandshakeError if the CSMS refused it.
+	OnConnectError func(*Station, error)
 	// OnDisconnect is called when a connection ends, with the reason:
 	// ErrStopped after Stop, ErrReconnectRequested after Reconnect, Run's
 	// ctx.Err() when ctx ends, and otherwise the error that broke it.
@@ -816,6 +834,15 @@ func (s *Station) callOnConnect() {
 	s.config.OnConnect(s)
 }
 
+// callOnConnectError mirrors callOnConnect.
+func (s *Station) callOnConnectError(cause error) {
+	if s.config.OnConnectError == nil {
+		return
+	}
+	defer func() { _ = recover() }()
+	s.config.OnConnectError(s, cause)
+}
+
 // callOnDisconnect mirrors callOnConnect for the disconnect hook.
 func (s *Station) callOnDisconnect(cause error) {
 	if s.config.OnDisconnect == nil {
@@ -895,6 +922,13 @@ func (s *Station) Run(ctx context.Context) error {
 			s.callOnDisconnect(attemptErr)
 		} else {
 			s.setState(Disconnected)
+			// A dial that Stop or ctx interrupted did not fail.
+			if stopped, _ := stoppedOrDone(ctx, stop); !stopped {
+				if s.config.ReconnectPolicy == nil {
+					s.setFinal(run, &requests)
+				}
+				s.callOnConnectError(attemptErr)
+			}
 		}
 		// Also after a failed dial: Stop or ctx interrupting it surfaces as a
 		// network error, which is not what ended Run.
@@ -991,8 +1025,11 @@ func (s *Station) dial(ctx context.Context, stop <-chan struct{}) (*stationConn,
 		request.SetBasicAuth(settings.basicAuth.Username, settings.basicAuth.Password)
 	}
 	target := strings.TrimSuffix(settings.url, "/") + "/" + url.PathEscape(s.config.Identity)
-	conn, _, err := dialer.DialContext(ctx, target, header)
+	conn, response, err := dialer.DialContext(ctx, target, header)
 	if err != nil {
+		if response != nil && errors.Is(err, websocket.ErrBadHandshake) {
+			return nil, &HandshakeError{StatusCode: response.StatusCode, Header: response.Header, cause: err}
+		}
 		return nil, err
 	}
 	conn.SetReadLimit(s.readLimit)

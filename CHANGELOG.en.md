@@ -14,6 +14,11 @@ the same major version.
 - Added `station.ErrInvalidConfiguration`, so configuration errors from `New`,
   `SetURL` and `SetKeepalive` can be matched with `errors.Is`.
   ([#29](https://github.com/seanlee0923/ocpp/issues/29))
+- Added `station.HandshakeError`, which carries the HTTP status (such as 401)
+  and headers when the CSMS refuses a connection.
+- Added `station.Config.OnConnectError`, called each time an attempt to connect
+  fails. With a `ReconnectPolicy`, failures were not reported before.
+  ([#27](https://github.com/seanlee0923/ocpp/issues/27))
 
 ### Changed
 
