@@ -54,3 +54,27 @@ HTTP goroutine에서 동기 실행되므로, 느리거나 멈춘 구현체는 �
 
 TLS 예제는 실제 인증서를 저장소에 포함하지 않고 환경변수로 certificate, private key와
 client CA 경로를 받는다.
+
+## 접속 속도 제한
+
+`HandshakeLimiter`로 접속 시도를 제한합니다. `NewIPRateLimiter`는 IP별 고정 윈도우 제한입니다.
+
+```go
+limiter, err := csms.NewIPRateLimiter(20, time.Minute)
+
+server, err := csms.New(csms.Config{
+    Security: csms.SecurityConfig{
+        Profile:          csms.SecurityProfileTLSBasicAuth,
+        HandshakeLimiter: limiter,
+        Authenticator: csms.AuthenticatorFunc(func(
+            ctx context.Context,
+            request csms.AuthenticationRequest,
+        ) (csms.Principal, error) {
+            if !verify(request.Identity, request.Basic.Password) {
+                return csms.Principal{}, csms.ErrAuthenticationFailed
+            }
+            return csms.Principal{ID: request.Identity}, nil
+        }),
+    },
+})
+```

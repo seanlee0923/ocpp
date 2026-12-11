@@ -34,3 +34,28 @@ used through `csms.Handle` and `csms.Call`.
 `Session` and the underlying WebSocket are owned by the server.
 Applications should use the typed API instead of writing raw frames so that
 pending CALLs, unique IDs, and response correlation stay consistent.
+
+## Message types
+
+Types per version live in a single package each, with no `req`/`conf`
+subpackages.
+
+```go
+import (
+    "github.com/seanlee0923/ocpp/v16"
+    "github.com/seanlee0923/ocpp/v201"
+    "github.com/seanlee0923/ocpp/v21"
+)
+```
+
+Every generated message implements `protocol.Payload`.
+
+```go
+var payload protocol.Payload = v201.BootNotificationRequest{}
+
+payload.ActionName()
+payload.Version()
+payload.Direction()
+payload.SchemaName()
+err := payload.Validate()
+```

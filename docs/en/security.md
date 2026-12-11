@@ -60,3 +60,27 @@ Runnable configuration examples:
 The TLS examples do not include real certificates in the repository; they
 read the certificate, private key, and client CA paths from environment
 variables.
+
+## Rate limiting
+
+`HandshakeLimiter` limits connection attempts. `NewIPRateLimiter` applies a fixed window per IP.
+
+```go
+limiter, err := csms.NewIPRateLimiter(20, time.Minute)
+
+server, err := csms.New(csms.Config{
+    Security: csms.SecurityConfig{
+        Profile:          csms.SecurityProfileTLSBasicAuth,
+        HandshakeLimiter: limiter,
+        Authenticator: csms.AuthenticatorFunc(func(
+            ctx context.Context,
+            request csms.AuthenticationRequest,
+        ) (csms.Principal, error) {
+            if !verify(request.Identity, request.Basic.Password) {
+                return csms.Principal{}, csms.ErrAuthenticationFailed
+            }
+            return csms.Principal{ID: request.Identity}, nil
+        }),
+    },
+})
+```

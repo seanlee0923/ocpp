@@ -55,7 +55,7 @@ OCPP layer gets cleaned up. The client-side counterparts are
 `Session.Context()` can be used as the cancellation basis for handlers and
 background work.
 
-`Server.Shutdown(ctx)` rejects new connections and waits for active
+`Server.Shutdown(ctx)` rejects new connections with HTTP 503 and waits for active
 sessions and handlers to finish. It is safe to call repeatedly, but a
 shut-down Server cannot be reused.
 

@@ -71,6 +71,35 @@ TLS를 reverse proxy에서 종료한다면 현재 core는 proxy header를 인증
 
 ## 관측과 민감 정보
 
+로그와 메트릭은 특정 라이브러리에 의존하지 않고 hook으로 연결합니다.
+
+```go
+server, err := csms.New(csms.Config{
+    Router: router,
+    Logger: csms.LoggerFunc(func(ctx context.Context, record csms.LogRecord) {
+        // slog, zap, zerolog 등 애플리케이션 logger로 전달합니다.
+    }),
+})
+```
+
+```go
+server, err := csms.New(csms.Config{
+    Router: router,
+    Metrics: csms.MetricsFunc(func(ctx context.Context, event csms.MetricEvent) {
+        // Prometheus counter/histogram 등 애플리케이션 metrics로 집계합니다.
+    }),
+})
+```
+
+```go
+mux.HandleFunc("/status", func(w http.ResponseWriter, r *http.Request) {
+    json.NewEncoder(w).Encode(struct {
+        Healthy bool               `json:"healthy"`
+        Server  csms.ServerSnapshot `json:"server"`
+    }{server.Healthy(), server.Snapshot()})
+})
+```
+
 `csms.Logger`를 애플리케이션 logger에 연결할 수 있다. 기본 metadata에는 payload, password,
 certificate, idToken과 handler error text가 포함되지 않는다. logger callback panic은 서버에서
 격리된다.
@@ -88,9 +117,8 @@ certificate, idToken과 handler error text가 포함되지 않는다. logger cal
 `Record`에는 항상 `context.Background()`가 전달된다 — timeout/cancel/shutdown을
 보고하는 이벤트가 정확히 그 시점엔 원래 context가 이미 취소돼 있을 수 있어서, 원래
 context를 그대로 넘기면 `ctx.Err() != nil`일 때 아무 것도 안 하는 방어적 `Record`
-구현체가 그 이벤트들을 조용히 놓치게 된다. `Config.Metrics`를 설정하면 inbound CALL
-왕복은 약 +6%, outbound `csms.Call` 왕복은 약 +13% 오버헤드가 생긴다(설정하지 않으면
-오버헤드 없음, 실측 벤치마크는 루트 [README](../README.md)의 벤치마크 표 참고).
+구현체가 그 이벤트들을 조용히 놓치게 된다. `Config.Metrics`를 설정하지 않으면 비용이 없고, 설정했을 때의
+실측치는 [벤치마크](testing.md#벤치마크)를 참고한다.
 
 `Server.Snapshot()`과 `Server.Healthy()`로 활성 세션 수, 세션별 상태, shutdown 여부를
 조회할 수 있다. 라이브러리는 HTTP endpoint 형식을 강제하지 않으므로 health/readiness

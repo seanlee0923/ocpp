@@ -7,10 +7,48 @@ the Edition 2 Schemas. Beyond the 2.0.1 Core API, it provides typed
 wrappers for smart charging, dynamic schedules, DER, tariff/payment,
 battery swap, periodic event streams, certificates, and firmware.
 
-OCPP 2.1's SEND frame carries no response. The server currently handles the
-Charging Station-to-CSMS `NotifyPeriodicEventStream` through either
-`HandleNotifyPeriodicEventStream` or `csms.HandleSend`. A SEND handler
-error cannot be turned into a CALLRESULT or CALLERROR.
+## SEND messages and server API
+
+OCPP 2.1's `NotifyPeriodicEventStream` is a SEND message with no response.
+It is registered separately from regular typed handlers, with
+`HandleNotifyPeriodicEventStream` or `csms.HandleSend`, and the CSMS never sends
+a CALLRESULT or CALLERROR for it.
+
+```go
+err := profile21.HandleNotifyPeriodicEventStream(func(
+    ctx context.Context,
+    session *csms.Session,
+    request v21.NotifyPeriodicEventStreamRequest,
+) error {
+    // Store or forward the stream values.
+    return nil
+})
+```
+
+Beyond Core, the OCPP 2.1 Profile provides the following server API:
+
+- Smart charging and energy transfer
+- Priority charging, dynamic schedules, and aFRR signals
+- DER control and status reporting
+- Tariffs, cost, settlement, web payment, and VAT validation
+- Battery swap
+- Periodic event streams
+- Certificates, ISO 15118 certificates, and firmware lifecycle
+
+Periodic event stream directions:
+
+- Charging Station → CSMS CALL: `OpenPeriodicEventStream`,
+  `ClosePeriodicEventStream`
+- CSMS → Charging Station CALL: `GetPeriodicEventStream`,
+  `AdjustPeriodicEventStream`
+- Charging Station → CSMS SEND: `NotifyPeriodicEventStream`
+
+## Left to the application
+
+The Profile only manages the typed transport boundary and Boot state.
+Schedule computation, DER state, tariff and settlement storage, CA/OCSP/CRL,
+private keys, and firmware file and signature verification are implemented
+by the library user.
 
 The new Actions do not embed any business service either. DER control
 policy, tariff calculation, payment providers, certificate CAs, and

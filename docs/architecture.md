@@ -29,3 +29,27 @@ Application ── DB, cache, queue, authorization, billing, PKI
 
 `Session`과 내부 WebSocket은 서버가 소유한다. 애플리케이션은 raw frame을 쓰지 않고 typed
 API를 사용해야 pending CALL, unique ID와 응답 상관관계가 유지된다.
+
+## 메시지 타입
+
+버전별 타입은 `req`, `conf` 하위 패키지 없이 단일 패키지에 있습니다.
+
+```go
+import (
+    "github.com/seanlee0923/ocpp/v16"
+    "github.com/seanlee0923/ocpp/v201"
+    "github.com/seanlee0923/ocpp/v21"
+)
+```
+
+모든 생성 메시지는 `protocol.Payload`를 구현합니다.
+
+```go
+var payload protocol.Payload = v201.BootNotificationRequest{}
+
+payload.ActionName()
+payload.Version()
+payload.Direction()
+payload.SchemaName()
+err := payload.Validate()
+```

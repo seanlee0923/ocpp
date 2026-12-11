@@ -1,0 +1,81 @@
+# Charging Station 클라이언트
+
+**한국어** | [English](en/station.md)
+
+`station` 패키지는 재연결/backoff을 갖춘 실제 OCPP-J Charging Station 클라이언트입니다.
+`csms.Call`/`csms.Handle`과 동일한 방식으로 생성된 v16/v201/v21 타입에 대해 typed
+outbound `station.Call`과 typed inbound `station.Handle`을 제공합니다.
+
+```go
+st, err := station.New(station.Config{
+    URL: "wss://csms.example.com", Identity: "STATION-01", Version: protocol.OCPP16,
+    ReconnectPolicy: &station.ReconnectPolicy{InitialDelay: time.Second, MaxDelay: 30 * time.Second, Multiplier: 2},
+})
+go st.Run(ctx) // 연결이 끊기면 ReconnectPolicy에 따라 자동 재연결
+
+confirmation, err := station.Call[v16.BootNotificationRequest, v16.BootNotificationConfirmation](
+    ctx, st, v16.BootNotificationRequest{ChargePointVendor: "Acme", ChargePointModel: "X1"},
+)
+```
+
+`CallTimeout`(30초), `MaxPendingCalls`(100), `HandshakeTimeout`(10초)의 기본값은 `csms`와
+같습니다.
+
+`ReconnectPolicy`의 0 값 필드는 기본값(첫 지연 1초, 최대 60초, 배수 2)을 씁니다. CSMS
+재시작 뒤 충전기들이 한꺼번에 몰리지 않도록 매 지연에 `RandomRange`(기본값
+`InitialDelay`) 이하의 임의 시간을 더하며, 음수로 두면 끕니다.
+
+`station.Handle`로 등록한 핸들러는 재연결 이후에도 유지됩니다. 재연결 중 끊긴 연결의
+pending Call은 즉시 실패 처리되며(오프라인 큐잉 없음), Basic Auth/TLS(mTLS 포함)는
+`Config.BasicAuth`/`Config.TLSConfig`로 설정합니다.
+
+## 다시 시작하고 설정 바꾸기
+
+`Stop`한 station은 `Reset`을 부르면 다시 `Run`할 수 있고, 등록한 핸들러는 유지됩니다.
+
+```go
+st.Stop()
+st.Reset()
+go st.Run(ctx)
+```
+
+`Reset` 전까지는 `Stop`이 계속 유효해서, `go st.Run(ctx)` 직후의 `Stop`도 무시되지 않습니다.
+
+서버 주소, 비밀번호, TLS 설정, keepalive는 바꿀 수 있으며 다음 연결부터 적용됩니다. 바로 적용하려면
+`Reconnect`를 호출합니다.
+
+```go
+st.SetBasicAuth(&station.BasicCredentials{Username: "STATION-01", Password: newPassword})
+st.Reconnect()
+```
+
+`SetURL`, `SetTLSConfig`, `SetKeepalive`도 같은 방식입니다. `Reconnect`는 처리 중인 CALL의
+응답을 보낸 뒤 끊으므로, CSMS의 `ChangeConfiguration`(비밀번호 변경)을 받은 핸들러 안에서
+호출해도 됩니다. OCPP 버전과 identity는 바꿀 수 없습니다. 클라이언트 인증서만 갱신한다면
+`tls.Config.GetClientCertificate`를 쓰면 접속할 때마다 새 인증서를 읽습니다.
+
+## 연결 유지 (keepalive)
+
+`Config.PingInterval`은 station이 직접 WebSocket ping을 보내게 하고,
+`Config.PongTimeout`은 CSMS가 그 시간 동안 아무것도 보내지 않으면 연결을
+`station.ErrPongTimeout`으로 끊어 `ReconnectPolicy`에 태웁니다. 둘 다 기본값 0(비활성)이며,
+함께 설정할 때는 `PongTimeout > PingInterval`이어야 합니다.
+
+```go
+st, err := station.New(station.Config{
+    URL: "wss://csms.example.com", Identity: "STATION-01", Version: protocol.OCPP16,
+    PingInterval: 30 * time.Second, // station이 먼저 ping을 보냄
+    PongTimeout:  90 * time.Second, // 이 시간 동안 CSMS가 조용하면 끊고 재연결
+})
+```
+
+`PongTimeout`은 pong뿐 아니라 **모든 inbound frame**(OCPP 메시지, CSMS의 ping, pong)으로
+갱신되므로 "CSMS가 조용해졌다"를 측정합니다. 따라서 CSMS가 먼저 ping을 보내주는 환경에서는
+`PongTimeout`만 켜도 half-open 감지가 동작합니다.
+
+> **WebSocket ping은 OCPP Heartbeat이 아닙니다.** CSMS가 OCPP 레벨 idle timeout을
+> 적용한다면(이 라이브러리의 `csms.Config.IdleTimeout`도 그중 하나로, pong을 활동으로 세지
+> **않습니다**) ping/pong으로는 만족되지 않습니다. BootNotification 응답의 `Interval`
+> 주기로 실제 Heartbeat을 `station.Call`로 보내야 하며, 이는 애플리케이션 책임입니다. 여러 charger를 동시에 운영하려면
+호출자가 직접 `map[string]*station.Station`을 관리합니다 — 이 라이브러리는 프로토콜/세션
+동작만 책임집니다. [`examples/station-client`](../examples/station-client) 참고.

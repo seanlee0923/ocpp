@@ -82,6 +82,35 @@ your deployment.
 
 ## Observability and sensitive data
 
+Logging and metrics are hooks, with no dependency on a particular library.
+
+```go
+server, err := csms.New(csms.Config{
+    Router: router,
+    Logger: csms.LoggerFunc(func(ctx context.Context, record csms.LogRecord) {
+        // Forward to an application logger such as slog, zap, or zerolog.
+    }),
+})
+```
+
+```go
+server, err := csms.New(csms.Config{
+    Router: router,
+    Metrics: csms.MetricsFunc(func(ctx context.Context, event csms.MetricEvent) {
+        // Aggregate into application metrics, e.g. Prometheus counters/histograms.
+    }),
+})
+```
+
+```go
+mux.HandleFunc("/status", func(w http.ResponseWriter, r *http.Request) {
+    json.NewEncoder(w).Encode(struct {
+        Healthy bool                `json:"healthy"`
+        Server  csms.ServerSnapshot `json:"server"`
+    }{server.Healthy(), server.Snapshot()})
+})
+```
+
 A `csms.Logger` can be wired into an application logger. Default metadata
 never includes payloads, passwords, certificates, idTokens, or handler
 error text. A panic in the logger callback is isolated from the server.
@@ -103,10 +132,8 @@ is not guaranteed, and further events are dropped when the queue is full.
 events that report a timeout, cancellation, or shutdown are produced exactly
 when the original context may already be canceled, so propagating it would
 let a Metrics implementation that defensively no-ops when `ctx.Err() != nil`
-silently drop those events. Configuring `Config.Metrics` adds roughly +6% to
-an inbound CALL round trip and +13% to an outbound `csms.Call` round trip
-(no overhead if left unset; see the benchmark table in the root
-[README](../../README.en.md) for measured numbers).
+silently drop those events. `Config.Metrics` costs nothing when unset; for measured numbers when it is
+set, see the [benchmarks](testing.md#benchmarks).
 
 `Server.Snapshot()` and `Server.Healthy()` expose the active session count,
 per-session status, and shutdown state. The library does not impose an HTTP

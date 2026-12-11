@@ -51,3 +51,27 @@ strings.
 one for the `RemoteCallError` a peer sends (`protocol.HandlerError`,
 `protocol.RemoteError`), so `errors.As` with either package name matches.
 `Details` must encode to a JSON object; anything else is sent as an empty one.
+
+## Protocol-level handling
+
+An invalid confirmation is converted into `InternalError`. An unknown
+MessageType is ignored, as OCPP-J requires, and the connection stays open;
+on OCPP 2.0.1/2.1 it is also reported with a `MessageTypeNotSupported`
+CALLERROR. An OCPP 2.1 `CALLRESULTERROR` is delivered to
+`Config.OnCallResultError`.
+
+## Errors you can branch on
+
+Errors that can be branched on:
+
+- `csms.ErrInvalidConfiguration`
+- `csms.ErrInvalidHandlerRegistration`
+- `csms.ErrHandlerAlreadyRegistered`
+- `csms.ErrUniqueIDGeneration`
+- `csms.ErrDuplicateUniqueID`
+- `csms.ErrTooManyPendingCalls`
+- `csms.ErrSessionClosed`, `csms.ErrSessionReplaced`, `csms.ErrServerShutdown`
+
+Use `errors.Is` and `errors.As` instead of string comparison. A CALLERROR
+sent by a Charging Station is returned as `*csms.RemoteCallError`, whose
+`Code` is a `csms.ErrorCode`.

@@ -39,3 +39,25 @@ handler의 일반 Go error는 내부 내용을 노출하지 않는 `InternalErro
 handler에서 반환하는 `CallError`와 상대가 보낸 `RemoteCallError`는 `csms`와 `station`이 같은
 타입을 쓴다(`protocol.HandlerError`, `protocol.RemoteError`). 어느 쪽 이름으로 `errors.As`를
 해도 잡힌다. `Details`는 JSON 객체로 인코딩되는 값이어야 하며, 아니면 빈 객체로 전송된다.
+
+## 프로토콜 수준의 처리
+
+잘못된 confirmation은 `InternalError`로 변환됩니다. 알 수 없는 MessageType은 OCPP-J
+규정대로 무시하며 연결을 유지합니다. OCPP 2.0.1/2.1에서는 `MessageTypeNotSupported`
+CALLERROR로도 알립니다. OCPP 2.1의 `CALLRESULTERROR`는 `Config.OnCallResultError`로
+전달됩니다.
+
+## 분기할 수 있는 오류
+
+분기 가능한 주요 오류:
+
+- `csms.ErrInvalidConfiguration`
+- `csms.ErrInvalidHandlerRegistration`
+- `csms.ErrHandlerAlreadyRegistered`
+- `csms.ErrUniqueIDGeneration`
+- `csms.ErrDuplicateUniqueID`
+- `csms.ErrTooManyPendingCalls`
+- `csms.ErrSessionClosed`, `csms.ErrSessionReplaced`, `csms.ErrServerShutdown`
+
+오류 비교에는 문자열 대신 `errors.Is`와 `errors.As`를 사용합니다. Charging Station이 보낸
+CALLERROR는 `*csms.RemoteCallError`로 반환되며 `Code`는 `csms.ErrorCode`입니다.

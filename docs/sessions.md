@@ -46,7 +46,7 @@ Heartbeat 같은 OCPP 메시지를 전혀 보내지 않는 충전소는 `ErrIdle
 종료 시 닫히고 `Session.Err()`에 원인이 남는다. `Session.Context()`는 handler와 background
 작업의 취소 기준으로 사용할 수 있다.
 
-`Server.Shutdown(ctx)`은 새 연결을 거부하고 활성 세션과 handler가 끝날 때까지 기다린다.
+`Server.Shutdown(ctx)`은 새 연결을 HTTP 503으로 거부하고 활성 세션과 handler가 끝날 때까지 기다린다.
 반복 호출은 안전하지만 종료한 Server는 재사용할 수 없다.
 
 `Server.Snapshot()`은 활성 세션 수, 각 세션의 `SessionInfo`와 shutdown 여부를 담은
