@@ -240,8 +240,8 @@ type Config struct {
 }
 
 func (config Config) validate() error {
-	if config.URL == "" {
-		return invalidConfiguration("URL is required")
+	if err := validateURL(config.URL); err != nil {
+		return err
 	}
 	if config.Identity == "" {
 		return invalidConfiguration("Identity is required")

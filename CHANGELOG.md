@@ -14,6 +14,12 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 - `station.ErrInvalidConfiguration` — `New`, `SetURL`, `SetKeepalive`의 설정 오류를
   `errors.Is`로 구분할 수 있다. ([#29](https://github.com/seanlee0923/ocpp/issues/29))
 
+### Changed
+
+- `station.New`가 `SetURL`처럼 URL을 검사한다. `ws://`/`wss://`가 아니거나 계정 정보,
+  query, fragment가 있으면 접속을 시도하기 전에 에러를 반환한다.
+  ([#28](https://github.com/seanlee0923/ocpp/issues/28))
+
 ## [0.7.1] - 2026-12-11
 
 ### Fixed

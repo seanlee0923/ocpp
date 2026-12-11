@@ -15,6 +15,13 @@ the same major version.
   `SetURL` and `SetKeepalive` can be matched with `errors.Is`.
   ([#29](https://github.com/seanlee0923/ocpp/issues/29))
 
+### Changed
+
+- `station.New` now checks the URL as `SetURL` does: anything but a `ws://` or
+  `wss://` address, or one with credentials, a query or a fragment, is an error
+  before any connection is attempted.
+  ([#28](https://github.com/seanlee0923/ocpp/issues/28))
+
 ## [0.7.1] - 2026-12-11
 
 ### Fixed

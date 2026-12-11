@@ -26,6 +26,16 @@ func (s *Station) currentSettings() dialSettings {
 // SetURL changes the CSMS endpoint, as Config.URL. It applies from the next
 // connection; call Reconnect to apply it now.
 func (s *Station) SetURL(endpoint string) error {
+	if err := validateURL(endpoint); err != nil {
+		return err
+	}
+	s.settingsMu.Lock()
+	defer s.settingsMu.Unlock()
+	s.settings.url = endpoint
+	return nil
+}
+
+func validateURL(endpoint string) error {
 	parsed, err := url.Parse(endpoint)
 	if err != nil || (parsed.Scheme != "ws" && parsed.Scheme != "wss") || parsed.Host == "" {
 		return invalidConfiguration("URL must be a ws:// or wss:// address")
@@ -33,11 +43,8 @@ func (s *Station) SetURL(endpoint string) error {
 	// The identity is appended to the path, and the WebSocket dialer refuses
 	// credentials in a URL, so none of these could ever be dialed.
 	if parsed.User != nil || parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" {
-		return invalidConfiguration("URL must not contain credentials, a query or a fragment; use SetBasicAuth for credentials")
+		return invalidConfiguration("URL must not contain credentials, a query or a fragment; use BasicAuth for credentials")
 	}
-	s.settingsMu.Lock()
-	defer s.settingsMu.Unlock()
-	s.settings.url = endpoint
 	return nil
 }
 
