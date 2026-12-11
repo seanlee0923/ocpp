@@ -10,7 +10,7 @@ import (
 )
 
 // TestAllGeneratedTypesValidateAndRoundTrip exercises every generated OCPP
-// 1.6/2.0.1/2.1 request and confirmation type at least once. Most of the 365
+// 1.6/2.0.1/2.1 request and confirmation type at least once. Most of the 387
 // generated types are otherwise only ever compiled, never run: integration
 // tests cover a handful of representative actions, leaving the rest
 // unverified against their own schema. This caught the customData

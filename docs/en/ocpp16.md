@@ -23,6 +23,13 @@ GetConfiguration, Reset, RemoteStartTransaction, RemoteStopTransaction,
 ChangeAvailability, UnlockConnector, TriggerMessage, and DataTransfer. Any other generated Action can also be
 used through `csms.Handle` or `csms.Call`.
 
+The messages of the OCPP 1.6-J Security Whitepaper (edition 4) are provided
+too: SignCertificate, SecurityEventNotification, LogStatusNotification and
+SignedFirmwareStatusNotification inbound, and ExtendedTriggerMessage,
+CertificateSigned, InstallCertificate, GetInstalledCertificateIds,
+DeleteCertificate, GetLog and SignedUpdateFirmware outbound. Signing CSRs and
+managing certificates and firmware are up to the application.
+
 The OCPP 1.6 transaction ID is an integer assigned by the CSMS application.
 idTag authorization, connector and transaction storage, and reservation and
 charging profile policy are implemented in handlers.

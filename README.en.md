@@ -189,19 +189,24 @@ from the repository.
   `192482c82a5e27a2319d2142be2d8c074b68a22851ff5a12d0541efc1eda775a`
 - OCPP 2.1 Edition 2 all files ZIP SHA-256:
   `a306ddcca06936ba9de3c1c436d728fc74289367aa1c393f73b0deb2180c217e`
+- OCPP 1.6 Security Whitepaper edition 4 `JSON_schemas.zip` SHA-256:
+  `5c69b84a5b4efe99d90a6c432034f726894c51a02203c274c00c361caf15a889`
 
 At generation time there were 56 OCPP 1.6 files, 128 OCPP 2.0.1 files, and
 181 OCPP 2.1 files, each verified byte-for-byte identical to the official
-ZIP contents. Copyright and licensing of OCPP and the original schemas
+ZIP contents. 22 files were later added to `v16` from the Security Whitepaper
+schemas. Copyright and licensing of OCPP and the original schemas
 belong to the Open Charge Alliance.
 
 A checksum only proves the source schema wasn't tampered with — it doesn't
 prove the Go code generated from it actually reflects that schema
 faithfully. To verify that part yourself, see
 [seanlee0923/ocpp-schema-gen](https://github.com/seanlee0923/ocpp-schema-gen),
-an independent generator that reproduces all 365 generated files across the
-three versions above from scratch and lets you diff them byte-for-byte
-against this repository's `v16`/`v201`/`v21` files.
+an independent generator that reproduces the 365 generated files of the three
+versions above from scratch and lets you diff them byte-for-byte
+against this repository's `v16`/`v201`/`v21` files. Running it with
+`-version 1.6` on the whitepaper ZIP's `schema` directory reproduces the other
+22.
 
 ## Typed inbound handlers
 
@@ -320,6 +325,25 @@ Provided outbound API:
 DataTransfer is bidirectional, so both `HandleDataTransfer` and
 `CallDataTransfer` are provided.
 
+### Security Whitepaper messages
+
+Added by the OCA white paper
+[Improved security for OCPP 1.6-J](https://openchargealliance.org/my-oca/ocpp/)
+(edition 4).
+
+| Purpose | Station → CSMS (`Handle...`) | CSMS → Station (`Call...`) |
+|---|---|---|
+| Issue and renew certificates | `SignCertificate` | `ExtendedTriggerMessage`, `CertificateSigned` |
+| Manage root certificates | | `InstallCertificate`, `GetInstalledCertificateIds`, `DeleteCertificate` |
+| Security events and logs | `SecurityEventNotification`, `LogStatusNotification` | `GetLog` |
+| Signed firmware update | `SignedFirmwareStatusNotification` | `SignedUpdateFirmware` |
+
+To renew a certificate, ask with `CallExtendedTriggerMessage`
+(`SignChargePointCertificate`), receive the station's CSR in
+`HandleSignCertificate`, and send the signed certificate with
+`CallCertificateSigned`. Signing the CSR and storing certificates are up to the
+application.
+
 ### Boot registration state and reconnects
 
 A profile applies the specification's restrictions according to how it
@@ -332,7 +356,7 @@ answered BootNotification.
 | `Rejected` | all return `ErrNotBooted` | all rejected |
 
 While `Pending`, "asked for" means requested through the profile's
-`CallTriggerMessage` (the requested message), or on 2.0.1/2.1
+`CallTriggerMessage` (on 1.6 also `CallExtendedTriggerMessage`), or on 2.0.1/2.1
 `CallGetBaseReport`/`CallGetReport` (`NotifyReport`). Rejections are
 `ProtocolError` on 1.6 and, as the specification requires, `SecurityError` on
 2.0.1/2.1. BootNotification is always handled, and clears what was requested
@@ -593,9 +617,9 @@ golangci-lint run ./...
 
 WebSocket integration tests use a local loopback port.
 
-Real, cross-package execution coverage (including the 365 generated types) is
+Real, cross-package execution coverage (including the generated types) is
 measured with the following. As of 2026-07-19 it's 66.5%; hand-written core
-packages such as `csms`/`internal` are individually in the 80%s. The 365
+packages such as `csms`/`internal` are individually in the 80%s. The 387
 generated types (`v16`/`v201`/`v21`, marked `DO NOT EDIT`) and `examples/`
 have essentially no branching logic or aren't meant to be tested, which drags
 the local number down, so the Codecov badge reports a number computed with

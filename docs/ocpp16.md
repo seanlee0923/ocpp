@@ -21,5 +21,11 @@ RemoteStartTransaction, RemoteStopTransaction, ChangeAvailability, UnlockConnect
 TriggerMessage와 DataTransfer가 있다. 나머지 생성 Action도
 `csms.Handle` 또는 `csms.Call`로 사용할 수 있다.
 
+OCPP 1.6-J Security Whitepaper(edition 4)의 메시지도 제공한다. inbound는 SignCertificate,
+SecurityEventNotification, LogStatusNotification, SignedFirmwareStatusNotification이고,
+outbound는 ExtendedTriggerMessage, CertificateSigned, InstallCertificate,
+GetInstalledCertificateIds, DeleteCertificate, GetLog, SignedUpdateFirmware다. CSR 서명,
+인증서와 펌웨어 관리는 애플리케이션이 구현한다.
+
 OCPP 1.6 transaction ID는 CSMS 애플리케이션이 할당하는 integer다. idTag 승인, connector와
 transaction 저장, reservation과 charging profile 정책은 handler에서 구현한다.

@@ -6,7 +6,7 @@ import (
 	"github.com/seanlee0923/ocpp/internal/validation"
 )
 
-// None of the 365 official OCPP 1.6/2.0.1/2.1 schemas use pattern, anyOf,
+// None of the 387 official OCPP 1.6/2.0.1/2.1 schemas use pattern, anyOf,
 // oneOf, or allOf (see the Schema struct doc comment in validation.go), so
 // TestAllGeneratedTypesValidateAndRoundTrip never exercises this logic.
 // These synthetic schemas confirm the keywords behave correctly on their own

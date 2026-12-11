@@ -25,9 +25,18 @@ func TestProfileWrapperDirections(t *testing.T) {
 	}{
 		{
 			name: "OCPP 1.6", profile: (*ocpp16.Profile)(nil),
-			inbound:  []string{"Authorize", "BootNotification", "DataTransfer", "Heartbeat", "MeterValues", "StartTransaction", "StatusNotification", "StopTransaction"},
-			after:    []string{"BootNotification"},
-			outbound: []string{"ChangeAvailability", "ChangeConfiguration", "DataTransfer", "GetConfiguration", "RemoteStartTransaction", "RemoteStopTransaction", "Reset", "TriggerMessage", "UnlockConnector"},
+			inbound: []string{
+				"Authorize", "BootNotification", "DataTransfer", "Heartbeat", "LogStatusNotification", "MeterValues",
+				"SecurityEventNotification", "SignCertificate", "SignedFirmwareStatusNotification", "StartTransaction",
+				"StatusNotification", "StopTransaction",
+			},
+			after: []string{"BootNotification"},
+			outbound: []string{
+				"CertificateSigned", "ChangeAvailability", "ChangeConfiguration", "DataTransfer", "DeleteCertificate",
+				"ExtendedTriggerMessage", "GetConfiguration", "GetInstalledCertificateIds", "GetLog", "InstallCertificate",
+				"RemoteStartTransaction", "RemoteStopTransaction", "Reset", "SignedUpdateFirmware", "TriggerMessage",
+				"UnlockConnector",
+			},
 		},
 		{
 			name: "OCPP 2.0.1", profile: (*ocpp201.Profile)(nil),

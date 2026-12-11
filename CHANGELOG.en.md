@@ -9,6 +9,17 @@ the same major version.
 
 ## [Unreleased]
 
+### Added
+
+- Added the 11 messages of the OCPP 1.6 Security Whitepaper (edition 4) to
+  `v16`: `CertificateSigned`, `DeleteCertificate`, `ExtendedTriggerMessage`,
+  `GetInstalledCertificateIds`, `GetLog`, `InstallCertificate`,
+  `LogStatusNotification`, `SecurityEventNotification`, `SignCertificate`,
+  `SignedFirmwareStatusNotification`, `SignedUpdateFirmware`.
+- Added their `Handle...`/`Call...` methods to `profiles/ocpp16`. Messages
+  requested with `CallExtendedTriggerMessage` are accepted while `Pending`.
+  ([#16](https://github.com/seanlee0923/ocpp/issues/16))
+
 ## [0.6.1] - 2026-12-11
 
 ### Fixed

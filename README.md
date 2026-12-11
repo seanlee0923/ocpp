@@ -181,18 +181,22 @@ JSON Schema를 기준으로 생성했습니다. 생성 후 원본 JSON과 생성
   `192482c82a5e27a2319d2142be2d8c074b68a22851ff5a12d0541efc1eda775a`
 - OCPP 2.1 Edition 2 all files ZIP SHA-256:
   `a306ddcca06936ba9de3c1c436d728fc74289367aa1c393f73b0deb2180c217e`
+- OCPP 1.6 Security Whitepaper edition 4 `JSON_schemas.zip` SHA-256:
+  `5c69b84a5b4efe99d90a6c432034f726894c51a02203c274c00c361caf15a889`
 
 생성 당시 파일 수는 OCPP 1.6 56개, OCPP 2.0.1 128개, OCPP 2.1 181개였으며,
-각 파일은 공식 ZIP과 byte 단위로 일치함을 확인했습니다. OCPP와 원본 Schema의
+각 파일은 공식 ZIP과 byte 단위로 일치함을 확인했습니다. 이후 Security Whitepaper
+스키마에서 `v16`에 22개를 추가했습니다. OCPP와 원본 Schema의
 저작권 및 라이선스는 Open Charge Alliance에 있습니다.
 
 checksum만으로는 원본 스키마가 변조되지 않았다는 것만 확인할 수 있을 뿐, 그
 스키마로부터 생성된 Go 코드가 실제로 스키마를 충실히 반영하는지는 증명하지
 못합니다. 이 부분을 직접 확인하고 싶다면
 [seanlee0923/ocpp-schema-gen](https://github.com/seanlee0923/ocpp-schema-gen)을
-참고하세요 — 위 세 버전 전체 365개 생성 파일을 처음부터 재생성해서 이
+참고하세요 — 위 세 버전의 365개 생성 파일을 처음부터 재생성해서 이
 저장소의 `v16`/`v201`/`v21` 파일과 byte 단위로 동일함을 독립적으로 재현할 수
-있는 별도의 생성기입니다.
+있는 별도의 생성기입니다. Whitepaper의 22개 파일도 ZIP의 `schema` 디렉터리를
+`-version 1.6`으로 생성하면 같게 나옵니다.
 
 ## Typed inbound handler
 
@@ -303,6 +307,22 @@ confirmation, err := profile.CallReset(ctx, session, v16.ResetRequest{
 DataTransfer는 양방향이므로 `HandleDataTransfer`와 `CallDataTransfer`를 모두
 제공합니다.
 
+### Security Whitepaper 메시지
+
+OCA의 [Improved security for OCPP 1.6-J](https://openchargealliance.org/my-oca/ocpp/)
+백서(edition 4)가 추가한 메시지입니다.
+
+| 용도 | 충전기 → CSMS (`Handle...`) | CSMS → 충전기 (`Call...`) |
+|---|---|---|
+| 인증서 발급·갱신 | `SignCertificate` | `ExtendedTriggerMessage`, `CertificateSigned` |
+| 루트 인증서 관리 | | `InstallCertificate`, `GetInstalledCertificateIds`, `DeleteCertificate` |
+| 보안 이벤트·로그 | `SecurityEventNotification`, `LogStatusNotification` | `GetLog` |
+| 서명된 펌웨어 업데이트 | `SignedFirmwareStatusNotification` | `SignedUpdateFirmware` |
+
+인증서 갱신은 `CallExtendedTriggerMessage`(`SignChargePointCertificate`)로 요청하고,
+충전기가 보낸 CSR을 `HandleSignCertificate`에서 받은 뒤, 서명한 인증서를
+`CallCertificateSigned`로 보냅니다. CSR 서명과 인증서 저장은 애플리케이션이 구현합니다.
+
 ### Boot 등록 상태와 재연결
 
 BootNotification에 답한 상태에 따라 profile이 스펙대로 제한합니다.
@@ -313,7 +333,8 @@ BootNotification에 답한 상태에 따라 profile이 스펙대로 제한합니
 | `Pending` | 원격 시작·정지만 `ErrNotBooted` | CSMS가 요청한 메시지만 처리 |
 | `Rejected` | 전부 `ErrNotBooted` | 전부 거부 |
 
-`Pending`에서 "요청한 메시지"는 profile의 `CallTriggerMessage`(요청한 메시지)와, 2.0.1/2.1의
+`Pending`에서 "요청한 메시지"는 profile의 `CallTriggerMessage`(1.6은
+`CallExtendedTriggerMessage`도)로 요청한 메시지와, 2.0.1/2.1의
 `CallGetBaseReport`/`CallGetReport`(`NotifyReport`)로 요청한 것입니다. 거부는 1.6에서는
 `ProtocolError`, 2.0.1/2.1에서는 스펙이 정한 `SecurityError`입니다. BootNotification은 항상
 처리하며, 그때 이전에 요청한 것은 초기화됩니다.
@@ -553,9 +574,9 @@ golangci-lint run ./...
 
 WebSocket 통합 테스트는 로컬 loopback port를 사용합니다.
 
-패키지 경계를 넘는 실제 실행 커버리지(생성 타입 365개 포함)는 다음으로 측정합니다.
+패키지 경계를 넘는 실제 실행 커버리지(생성 타입 포함)는 다음으로 측정합니다.
 2026-07-19 기준 66.5%이며, `csms`/`internal` 등 손으로 작성한 핵심 패키지는 개별적으로
-80%대입니다. 생성 타입 365개(`v16`/`v201`/`v21`, `DO NOT EDIT` 헤더)와 `examples/`는
+80%대입니다. 생성 타입 387개(`v16`/`v201`/`v21`, `DO NOT EDIT` 헤더)와 `examples/`는
 분기 로직이 사실상 없거나 테스트 대상이 아니라 로컬 측정치를 낮춰 보이게 만드므로,
 Codecov 배지는 `codecov.yml`에서 이 경로들을 제외하고 집계한 값을 보여줍니다.
 

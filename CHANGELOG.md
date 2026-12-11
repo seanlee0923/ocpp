@@ -9,6 +9,16 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ## [Unreleased]
 
+### Added
+
+- OCPP 1.6 Security Whitepaper(edition 4)의 메시지 11종을 `v16`에 추가: `CertificateSigned`,
+  `DeleteCertificate`, `ExtendedTriggerMessage`, `GetInstalledCertificateIds`, `GetLog`,
+  `InstallCertificate`, `LogStatusNotification`, `SecurityEventNotification`,
+  `SignCertificate`, `SignedFirmwareStatusNotification`, `SignedUpdateFirmware`.
+- `profiles/ocpp16`에 위 메시지의 `Handle...`/`Call...` 메서드 추가.
+  `CallExtendedTriggerMessage`로 요청한 메시지는 `Pending` 상태에서도 받는다.
+  ([#16](https://github.com/seanlee0923/ocpp/issues/16))
+
 ## [0.6.1] - 2026-12-11
 
 ### Fixed

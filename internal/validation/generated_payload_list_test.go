@@ -10,7 +10,7 @@ import (
 )
 
 // allGeneratedPayloads lists every generated OCPP 1.6/2.0.1/2.1 request and
-// confirmation type (365 total) so TestAllGeneratedTypes* in
+// confirmation type (387 total) so TestAllGeneratedTypes* in
 // generated_all_types_test.go can exercise each one.
 var allGeneratedPayloads = []protocol.Payload{
 	v16.AuthorizeConfirmation{},
@@ -69,6 +69,28 @@ var allGeneratedPayloads = []protocol.Payload{
 	v16.UpdateFirmwareRequest{},
 	v16.TriggerMessageConfirmation{},
 	v16.UpdateFirmwareConfirmation{},
+	v16.CertificateSignedConfirmation{},
+	v16.CertificateSignedRequest{},
+	v16.DeleteCertificateConfirmation{},
+	v16.DeleteCertificateRequest{},
+	v16.ExtendedTriggerMessageConfirmation{},
+	v16.ExtendedTriggerMessageRequest{},
+	v16.GetInstalledCertificateIdsConfirmation{},
+	v16.GetInstalledCertificateIdsRequest{},
+	v16.GetLogConfirmation{},
+	v16.GetLogRequest{},
+	v16.InstallCertificateConfirmation{},
+	v16.InstallCertificateRequest{},
+	v16.LogStatusNotificationConfirmation{},
+	v16.LogStatusNotificationRequest{},
+	v16.SecurityEventNotificationConfirmation{},
+	v16.SecurityEventNotificationRequest{},
+	v16.SignCertificateConfirmation{},
+	v16.SignCertificateRequest{},
+	v16.SignedFirmwareStatusNotificationConfirmation{},
+	v16.SignedFirmwareStatusNotificationRequest{},
+	v16.SignedUpdateFirmwareConfirmation{},
+	v16.SignedUpdateFirmwareRequest{},
 	v201.AuthorizeRequest{},
 	v201.BootNotificationConfirmation{},
 	v201.AuthorizeConfirmation{},
