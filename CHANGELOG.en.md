@@ -9,6 +9,13 @@ the same major version.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-19
+
+A release of fixes that bring the OCPP-J and WebSocket handling in line with the
+specifications. **When upgrading from v0.9.1, read "Changed" below.** A CALL that
+is not valid is now answered with a CALLERROR instead of closing the
+connection. No code changes are needed.
+
 ### Changed
 
 - **Behaviour change:** a CALL whose message ID can be read but that is not valid
@@ -636,7 +643,8 @@ layer.
   helper (`callBooted`). Public method names, signatures, and behavior are
   unchanged.
 
-[Unreleased]: https://github.com/seanlee0923/ocpp/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/seanlee0923/ocpp/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/seanlee0923/ocpp/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/seanlee0923/ocpp/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/seanlee0923/ocpp/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/seanlee0923/ocpp/compare/v0.7.1...v0.8.0

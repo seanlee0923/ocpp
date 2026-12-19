@@ -9,6 +9,12 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-19
+
+OCPP-J·WebSocket 규격에 맞추는 수정이 모인 릴리스입니다. **v0.9.1에서 올릴 때는 아래
+"Changed"를 확인하세요.** 형식이 틀린 CALL을 받았을 때 연결을 끊지 않고 CALLERROR로 답하는 것이
+기본이 됩니다. 코드 수정은 필요 없습니다.
+
 ### Changed
 
 - **동작 변경:** 메시지 ID를 읽을 수 있는 CALL이 유효한 OCPP-J가 아니면(payload 누락, Action이
@@ -551,7 +557,8 @@ OCPP 2.1(Edition 2)을 하나의 전송 계층에서 지원합니다.
   공통 제네릭 헬퍼(`callBooted`)로 정리. 공개 메서드 이름·시그니처와 동작은
   변경되지 않았다.
 
-[Unreleased]: https://github.com/seanlee0923/ocpp/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/seanlee0923/ocpp/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/seanlee0923/ocpp/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/seanlee0923/ocpp/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/seanlee0923/ocpp/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/seanlee0923/ocpp/compare/v0.7.1...v0.8.0
