@@ -65,6 +65,7 @@ server, err := csms.New(csms.Config{
 | 메시지 ID를 읽을 수 있는 CALL (payload 누락, Action이 문자열이 아님, payload가 객체가 아님 등) | CALLERROR로 답하고 **연결 유지**. 1.6은 `FormationViolation`, 2.x는 `RpcFrameworkError` |
 | 그 밖의 깨진 메시지 (깨진 JSON, ID를 읽을 수 없음, 배열이 아님, 형태가 틀린 응답) | 연결을 닫음 |
 | 잘못된 UTF-8 | 연결을 닫음 (RFC 6455 §8.1) |
+| (2.1) 잘못된 CALLRESULT, ID를 읽을 수 있음 | `CALLRESULTERROR`로 답하고 그 응답을 기다리던 `Call`을 오류로 끝냄. 연결 유지 |
 
 CALL은 상대가 응답을 기다리고 있으므로, ID를 읽을 수 있으면 끊지 않고 어떤 메시지가 문제였는지
 알려 준다.

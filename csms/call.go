@@ -108,10 +108,12 @@ func Call[Request protocol.Payload, Confirmation protocol.Payload](
 		}
 		if err := zero.ValidateJSON(outcome.result.Payload); err != nil {
 			finish(MetricOutboundCallFailed)
+			session.rejectResult(id, validationErrorCode(session.version, err), err)
 			return zero, fmt.Errorf("invalid %s confirmation from Charging Station: %w", request.ActionName(), err)
 		}
 		if err := jsonint.Unmarshal(outcome.result.Payload, &zero); err != nil {
 			finish(MetricOutboundCallFailed)
+			session.rejectResult(id, formatViolationCode(session.version), err)
 			return zero, fmt.Errorf("decode %s confirmation: %w", request.ActionName(), err)
 		}
 		finish(MetricOutboundCallCompleted)

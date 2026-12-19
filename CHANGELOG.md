@@ -11,6 +11,10 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ### Fixed
 
+- OCPP 2.1: 잘못된 응답(CALLRESULT)을 받으면 `CALLRESULTERROR`로 답하고, 그 응답을 기다리던
+  `Call`은 오류로 끝난다(2.1 Part 2 FR.06). 스키마에 맞지 않거나 payload가 객체가 아닌 응답이
+  해당한다. 전에는 받기만 하고 보내지 않았고, 형식이 깨진 응답은 연결을 닫았다. 아무도 기다리지 않는
+  응답은 전처럼 무시한다. 1.6과 2.0.1에는 `CALLRESULTERROR`가 없어 달라지지 않는다. ([#56](https://github.com/seanlee0923/ocpp/issues/56))
 - station: CSMS가 충전기가 제안하지 않은 WebSocket 확장(예: `permessage-deflate`)을 켜면 연결을
   실패시킨다(RFC 6455 §4.1). 전에는 그대로 연결을 유지하고 압축을 풀어 읽었다. ([#60](https://github.com/seanlee0923/ocpp/issues/60))
 - binary 메시지를 받으면 close 코드 `1003`으로, 잘못된 UTF-8을 받으면 `1007`로 연결을 닫는다(RFC 6455

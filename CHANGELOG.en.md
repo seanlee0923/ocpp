@@ -11,6 +11,12 @@ the same major version.
 
 ### Fixed
 
+- OCPP 2.1: an invalid response (CALLRESULT) is answered with a `CALLRESULTERROR`,
+  and the `Call` waiting for it ends with an error (2.1 Part 2 FR.06). This covers a
+  response that breaks the schema or whose payload is not an object. It used to
+  be received without an answer, and a malformed response closed the connection. A
+  response nobody is waiting for is ignored as before. 1.6 and 2.0.1 have no
+  `CALLRESULTERROR` and do not change. ([#56](https://github.com/seanlee0923/ocpp/issues/56))
 - station: the connection fails if the CSMS enables a WebSocket extension the
   station did not offer, such as `permessage-deflate` (RFC 6455 §4.1). It used
   to stay connected and decompress what it read. ([#60](https://github.com/seanlee0923/ocpp/issues/60))

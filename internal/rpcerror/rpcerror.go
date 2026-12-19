@@ -11,13 +11,17 @@ import (
 
 // callID returns the unique ID of data if it is a CALL whose ID can be read,
 // even when the rest of it is not valid.
-func callID(data []byte) (string, bool) {
+func callID(data []byte) (string, bool) { return idOf(data, protocol.CallType) }
+
+// idOf returns the unique ID of data if it is a message of the given type
+// whose ID can be read, even when the rest of it is not valid.
+func idOf(data []byte, want protocol.MessageTypeID) (string, bool) {
 	var fields []json.RawMessage
 	if json.Unmarshal(data, &fields) != nil || len(fields) < 2 {
 		return "", false
 	}
 	var messageType protocol.MessageTypeID
-	if json.Unmarshal(fields[0], &messageType) != nil || messageType != protocol.CallType {
+	if json.Unmarshal(fields[0], &messageType) != nil || messageType != want {
 		return "", false
 	}
 	var id string
@@ -61,6 +65,23 @@ func ForReadableCall(version protocol.Version, data []byte) (protocol.CallError,
 		return protocol.CallError{}, false
 	}
 	return callError(version, id), true
+}
+
+// ForReadableResult returns the CALLRESULTERROR that answers data when it is
+// a CALLRESULT that is not valid but whose ID can be read. Only OCPP 2.1 has
+// CALLRESULTERROR; elsewhere, and for invalid UTF-8, it returns false.
+func ForReadableResult(version protocol.Version, data []byte) (protocol.CallResultError, bool) {
+	if version != protocol.OCPP21 || !utf8.Valid(data) {
+		return protocol.CallResultError{}, false
+	}
+	id, ok := idOf(data, protocol.CallResultType)
+	if !ok {
+		return protocol.CallResultError{}, false
+	}
+	return protocol.CallResultError{
+		ID: id, Code: protocol.FormatViolation,
+		Description: "message is not a valid OCPP-J response", Details: json.RawMessage(`{}`),
+	}, true
 }
 
 // ForInvalidMessage returns the CALLERROR to answer data with, and false if

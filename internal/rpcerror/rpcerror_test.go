@@ -76,3 +76,37 @@ func TestForReadableCall(t *testing.T) {
 		}
 	}
 }
+
+// Only OCPP 2.1 has CALLRESULTERROR, and only a CALLRESULT whose ID can be read,
+// and that is valid UTF-8, is answered with one.
+func TestForReadableResult(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		data string
+		id   string // "" if no answer
+	}{
+		{"payload is not an object", `[3,"r1",[]]`, "r1"},
+		{"too many fields", `[3,"r2",{},{}]`, "r2"},
+		{"truncated JSON", `[3,"r3",{`, ""},
+		{"a CALL", `[2,"c1","Heartbeat"]`, ""},
+		{"a CALLERROR", `[4,"e1"]`, ""},
+		{"not an array", `{}`, ""},
+		{"ID is not a string", `[3,42,[]]`, ""},
+		{"invalid UTF-8", "[3,\"r4\",{\"a\":\"\xff\"}]", ""},
+	} {
+		message, reply := ForReadableResult(protocol.OCPP21, []byte(test.data))
+		if reply != (test.id != "") || reply && (message.ID != test.id || message.Code != protocol.FormatViolation) {
+			t.Errorf("%s: reply = %v, %+v", test.name, reply, message)
+		}
+		if reply {
+			if _, err := protocol.Encode(message); err != nil {
+				t.Errorf("%s: %v", test.name, err)
+			}
+		}
+		for _, version := range []protocol.Version{protocol.OCPP16, protocol.OCPP201} {
+			if _, reply := ForReadableResult(version, []byte(test.data)); reply {
+				t.Errorf("%s: answered on %s, which has no CALLRESULTERROR", test.name, version)
+			}
+		}
+	}
+}

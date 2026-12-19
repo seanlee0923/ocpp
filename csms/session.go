@@ -206,6 +206,36 @@ func (s *Session) acquireCallSlot(ctx context.Context) (func(), error) {
 	return func() { <-s.callSlot }, nil
 }
 
+// fail ends the pending Call with id with err, and reports whether there was
+// one.
+func (s *Session) fail(id string, err error) bool {
+	s.pendingMu.Lock()
+	response, ok := s.pending[id]
+	if ok {
+		delete(s.pending, id)
+	}
+	s.pendingMu.Unlock()
+	if ok {
+		response <- callOutcome{err: err}
+	}
+	return ok
+}
+
+// rejectResult tells the Charging Station that the CALLRESULT with id could not
+// be processed. Only OCPP 2.1 has CALLRESULTERROR.
+func (s *Session) rejectResult(id string, code ErrorCode, cause error) {
+	if s.version != protocol.OCPP21 {
+		return
+	}
+	details := json.RawMessage(`{}`)
+	if encoded, err := json.Marshal(map[string]string{"error": cause.Error()}); err == nil {
+		details = encoded
+	}
+	_ = s.send(s.Context(), protocol.CallResultError{
+		ID: id, Code: code, Description: "response payload does not conform to the OCPP schema", Details: details,
+	})
+}
+
 func (s *Session) resolve(message protocol.Message) bool {
 	s.pendingMu.Lock()
 	response, ok := s.pending[message.UniqueID()]

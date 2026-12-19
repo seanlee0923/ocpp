@@ -72,6 +72,7 @@ A message that is not valid OCPP-J is handled like this:
 | A CALL whose message ID can be read (payload missing, action not a string, payload not an object, ...) | Answered with a CALLERROR, and the **connection stays open**: `FormationViolation` on 1.6, `RpcFrameworkError` on 2.x |
 | Any other broken message (broken JSON, an ID that cannot be read, not an array, a malformed response) | The connection is closed |
 | Invalid UTF-8 | The connection is closed (RFC 6455 §8.1) |
+| (2.1) An invalid CALLRESULT whose ID can be read | Answered with a `CALLRESULTERROR`, and the `Call` waiting for it ends with an error. The connection stays open |
 
 A CALL has a peer waiting for its answer, so when the ID can be read the
 library says which message was wrong instead of dropping the connection.

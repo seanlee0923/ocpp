@@ -603,6 +603,40 @@ func (c *stationConn) acquireCallSlot(ctx context.Context) (func(), error) {
 	}
 }
 
+// fail ends the pending Call with id with err, and reports whether there was
+// one.
+func (c *stationConn) fail(id string, err error) bool {
+	c.pendingMu.Lock()
+	var response chan callOutcome
+	var ok bool
+	if c.pending != nil {
+		response, ok = c.pending[id]
+		if ok {
+			delete(c.pending, id)
+		}
+	}
+	c.pendingMu.Unlock()
+	if ok {
+		response <- callOutcome{err: err}
+	}
+	return ok
+}
+
+// rejectResult tells the CSMS that the CALLRESULT with id could not be
+// processed. Only OCPP 2.1 has CALLRESULTERROR.
+func (c *stationConn) rejectResult(version protocol.Version, id string, code protocol.ErrorCode, cause error) {
+	if version != protocol.OCPP21 {
+		return
+	}
+	details := json.RawMessage(`{}`)
+	if encoded, err := json.Marshal(map[string]string{"error": cause.Error()}); err == nil {
+		details = encoded
+	}
+	_ = c.send(c.ctx, protocol.CallResultError{
+		ID: id, Code: code, Description: "response payload does not conform to the OCPP schema", Details: details,
+	})
+}
+
 func (c *stationConn) resolve(message protocol.Message) {
 	c.pendingMu.Lock()
 	var response chan callOutcome
@@ -1152,6 +1186,14 @@ func (s *Station) readLoop(conn *stationConn) error {
 					Level: protocol.LogWarn, Event: protocol.LogMessageIgnored,
 					MessageType: unsupported.Type, MessageID: unsupported.ID, Reason: "unsupported_message_type",
 				})
+				continue
+			}
+			// OCPP 2.1 answers a CALLRESULT that is not valid with a
+			// CALLRESULTERROR, which ends the Call waiting for it.
+			if reply, ok := rpcerror.ForReadableResult(s.config.Version, data); ok {
+				if conn.fail(reply.ID, fmt.Errorf("invalid CALLRESULT from CSMS: %w", err)) {
+					_ = conn.send(conn.ctx, reply)
+				}
 				continue
 			}
 			// A CALL is waiting for an answer, so one whose ID can be read

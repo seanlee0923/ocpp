@@ -101,10 +101,12 @@ func Call[Request protocol.Payload, Confirmation protocol.Payload](
 		}
 		if err := zero.ValidateJSON(outcome.payload); err != nil {
 			finish(protocol.MetricOutboundCallFailed)
+			conn.rejectResult(s.config.Version, id, validationErrorCode(s.config.Version, err), err)
 			return zero, fmt.Errorf("station: invalid %s confirmation from CSMS: %w", request.ActionName(), err)
 		}
 		if err := jsonint.Unmarshal(outcome.payload, &zero); err != nil {
 			finish(protocol.MetricOutboundCallFailed)
+			conn.rejectResult(s.config.Version, id, formatViolationCode(s.config.Version), err)
 			return zero, fmt.Errorf("station: decode %s confirmation: %w", request.ActionName(), err)
 		}
 		finish(protocol.MetricOutboundCallCompleted)
