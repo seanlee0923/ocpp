@@ -186,10 +186,11 @@ func decode(data []byte, defined func(MessageTypeID) bool) (Message, error) {
 		if err := json.Unmarshal(fields[2], &action); err != nil || !validLength(action, MaxActionLength) {
 			return nil, fmt.Errorf("%w: invalid CALL action", ErrInvalidMessage)
 		}
-		if !isObject(fields[3]) {
+		payload, ok := receivedPayload(fields[3])
+		if !ok {
 			return nil, fmt.Errorf("%w: CALL payload must be an object", ErrInvalidMessage)
 		}
-		return Call{ID: id, Action: action, Payload: fields[3]}, nil
+		return Call{ID: id, Action: action, Payload: payload}, nil
 	case SendType:
 		if len(fields) != 4 {
 			return nil, fmt.Errorf("%w: SEND requires 4 fields", ErrInvalidMessage)
@@ -201,19 +202,24 @@ func decode(data []byte, defined func(MessageTypeID) bool) (Message, error) {
 		if err := json.Unmarshal(fields[2], &action); err != nil || !validLength(action, MaxActionLength) {
 			return nil, fmt.Errorf("%w: invalid SEND action", ErrInvalidMessage)
 		}
-		if !isObject(fields[3]) {
+		payload, ok := receivedPayload(fields[3])
+		if !ok {
 			return nil, fmt.Errorf("%w: SEND payload must be an object", ErrInvalidMessage)
 		}
-		return Send{ID: id, Action: action, Payload: fields[3]}, nil
+		return Send{ID: id, Action: action, Payload: payload}, nil
 	case CallResultType:
 		if len(fields) != 3 {
 			return nil, fmt.Errorf("%w: CALLRESULT requires 3 fields", ErrInvalidMessage)
 		}
 		var id string
-		if err := json.Unmarshal(fields[1], &id); err != nil || !validLength(id, MaxUniqueIDLength) || !isObject(fields[2]) {
+		if err := json.Unmarshal(fields[1], &id); err != nil || !validLength(id, MaxUniqueIDLength) {
 			return nil, fmt.Errorf("%w: invalid CALLRESULT", ErrInvalidMessage)
 		}
-		return CallResult{ID: id, Payload: fields[2]}, nil
+		payload, ok := receivedPayload(fields[2])
+		if !ok {
+			return nil, fmt.Errorf("%w: invalid CALLRESULT", ErrInvalidMessage)
+		}
+		return CallResult{ID: id, Payload: payload}, nil
 	case CallErrorType:
 		return decodeError("CALLERROR", fields)
 	case CallResultErrorType:
@@ -370,6 +376,16 @@ func parseJSONValue(decoder *json.Decoder, depth int) error {
 		return fmt.Errorf("unexpected JSON delimiter %q", delimiter)
 	}
 	return nil
+}
+
+// receivedPayload returns the payload of a received CALL, SEND or CALLRESULT.
+// With no payload OCPP-J allows `null` as well as `{}` (1.6 §4.2.1, 2.x Part 4
+// §4.1.5); `null` is read as `{}`, and anything but an object is refused.
+func receivedPayload(raw json.RawMessage) (json.RawMessage, bool) {
+	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return json.RawMessage(`{}`), true
+	}
+	return raw, isObject(raw)
 }
 
 func isObject(raw json.RawMessage) bool {

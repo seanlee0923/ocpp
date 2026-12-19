@@ -9,6 +9,11 @@ the same major version.
 
 ## [Unreleased]
 
+### Fixed
+
+- `null` is read as `{}` for the payload of a CALL, SEND or CALLRESULT. OCPP-J
+  allows both notations when there is no payload; only `{}` used to be accepted. ([#58](https://github.com/seanlee0923/ocpp/issues/58))
+
 ## [0.10.1] - 2026-12-19
 
 Upgrading from v0.10.0 needs no code changes.

@@ -9,6 +9,11 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ## [Unreleased]
 
+### Fixed
+
+- payload가 없는 CALL, SEND, CALLRESULT에서 `null`을 `{}`로 읽는다. OCPP-J는 두 표기를 모두
+  허용하는데 전에는 `{}`만 받았다. ([#58](https://github.com/seanlee0923/ocpp/issues/58))
+
 ## [0.10.1] - 2026-12-19
 
 v0.10.0에서 올릴 때 코드 수정은 필요 없습니다.

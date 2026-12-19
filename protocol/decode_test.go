@@ -100,3 +100,41 @@ func TestDecodePayloadReportsDecodeFailures(t *testing.T) {
 		t.Fatalf("error = %v, want a decode error naming the schema", err)
 	}
 }
+
+// With no payload OCPP-J allows null as well as {}; null is read as {}.
+func TestDecodeReadsANullPayloadAsEmpty(t *testing.T) {
+	for _, frame := range []string{
+		`[2,"1","Heartbeat",null]`,
+		`[2,"1","Heartbeat", null ]`,
+		`[3,"1",null]`,
+		`[6,"1","NotifyPeriodicEventStream",null]`,
+	} {
+		message, err := protocol.DecodeVersion(protocol.OCPP21, []byte(frame))
+		if err != nil {
+			t.Errorf("%s: %v", frame, err)
+			continue
+		}
+		var payload json.RawMessage
+		switch value := message.(type) {
+		case protocol.Call:
+			payload = value.Payload
+		case protocol.CallResult:
+			payload = value.Payload
+		case protocol.Send:
+			payload = value.Payload
+		}
+		if string(payload) != `{}` {
+			t.Errorf("%s: payload = %s, want {}", frame, payload)
+		}
+	}
+	// Anything that is not an object or null is still refused, and so is a
+	// null where the specification allows no null.
+	for _, frame := range []string{
+		`[2,"1","Heartbeat",[]]`, `[2,"1","Heartbeat","x"]`, `[2,"1","Heartbeat",0]`, `[3,"1",[]]`,
+		`[4,"1","GenericError","d",null]`,
+	} {
+		if _, err := protocol.DecodeVersion(protocol.OCPP21, []byte(frame)); err == nil {
+			t.Errorf("%s was accepted", frame)
+		}
+	}
+}
