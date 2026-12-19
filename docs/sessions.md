@@ -83,3 +83,5 @@ server, err := csms.New(csms.Config{
 
 서브프로토콜을 하나도 보내지 않은 경우에만 호출한다. 지원하지 않는 값을 보낸 기기는
 그대로 거부한다. 인증 전에 호출되므로 identity는 아직 검증되지 않은 값이다.
+
+충전소가 `Sec-WebSocket-Protocol`을 여러 줄로 나눠 보내도 하나의 목록으로 읽는다.

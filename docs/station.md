@@ -32,7 +32,8 @@ pending Call은 즉시 실패 처리되며(오프라인 큐잉 없음), Basic Au
 ## 접속 실패 처리
 
 접속에 실패할 때마다 `OnConnectError`가 호출됩니다. CSMS가 HTTP 응답으로 거절했다면
-`*station.HandshakeError`에 상태 코드가 있습니다. `ReconnectPolicy`를 쓰면 `Run`이 계속
+`*station.HandshakeError`에 상태 코드가 있습니다. CSMS가 요청하지 않은 서브프로토콜을 선택한 응답은
+(RFC 6455 §4.1) 연결을 실패시키며, 이때는 `HandshakeError`가 아닌 일반 오류가 전달됩니다. `ReconnectPolicy`를 쓰면 `Run`이 계속
 재시도하므로, 실패를 알 수 있는 곳은 이 콜백입니다.
 
 ```go

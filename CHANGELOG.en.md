@@ -9,6 +9,27 @@ the same major version.
 
 ## [Unreleased]
 
+### Fixed
+
+- csms: subprotocols offered on several `Sec-WebSocket-Protocol` lines are read as
+  one list. Only the first line used to be read, so a station whose supported
+  version was not on it was refused with 400. ([#44](https://github.com/seanlee0923/ocpp/issues/44))
+- csms: a WebSocket upgrade over HTTP/1.0 is refused with 400 (RFC 6455
+  §4.2.1). ([#45](https://github.com/seanlee0923/ocpp/issues/45))
+- station: the connection fails if the CSMS selects a subprotocol that was not
+  offered (RFC 6455 §4.1). `Run` and `OnConnectError` get the error. A response
+  that selects no subprotocol is still accepted. ([#46](https://github.com/seanlee0923/ocpp/issues/46))
+- csms: the default `ValidateIdentity` also accepts the OCPP identifierString
+  characters `*`, `=`, `+`, `|` and `@`. `:` is still refused, as it separates
+  the Basic Auth username from the password. Identities accepted before still
+  are. ([#50](https://github.com/seanlee0923/ocpp/issues/50))
+- v16: an empty slice in five optional arrays (`SendLocalListRequest.LocalAuthorizationList`,
+  `GetConfigurationConfirmation.ConfigurationKey` and `UnknownKey`,
+  `GetConfigurationRequest.Key`, `StopTransactionRequest.TransactionData`) is
+  written as `[]` instead of being left out. `nil` is still left out. Both are
+  valid in the OCPP 1.6 schemas. Code that passes an empty slice now sends `[]`;
+  leave the field `nil` to omit it. ([#53](https://github.com/seanlee0923/ocpp/issues/53))
+
 ## [0.9.1] - 2026-12-14
 
 Upgrading from v0.9.0 needs no code changes.

@@ -35,7 +35,9 @@ Auth/TLS (including mTLS) are configured via `Config.BasicAuth`/
 ## Connection failures
 
 `OnConnectError` is called each time an attempt to connect fails. If the CSMS
-refused it with an HTTP response, a `*station.HandshakeError` holds the status.
+refused it with an HTTP response, a `*station.HandshakeError` holds the status. A response that selects a
+subprotocol the station did not offer (RFC 6455 §4.1) also fails the connection,
+with a plain error rather than a `HandshakeError`.
 With a `ReconnectPolicy`, `Run` keeps retrying, so this is where you learn of the
 failure.
 

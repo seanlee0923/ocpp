@@ -9,6 +9,22 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ## [Unreleased]
 
+### Fixed
+
+- csms: `Sec-WebSocket-Protocol`을 여러 줄로 나눠 보내도 하나의 목록으로 읽는다. 전에는 첫 줄만
+  읽어서, 지원하는 버전이 첫 줄에 없으면 400으로 거부했다. ([#44](https://github.com/seanlee0923/ocpp/issues/44))
+- csms: HTTP/1.0 요청의 WebSocket 업그레이드를 400으로 거부한다(RFC 6455 §4.2.1). ([#45](https://github.com/seanlee0923/ocpp/issues/45))
+- station: CSMS가 제안하지 않은 서브프로토콜을 선택하면 연결을 실패시킨다(RFC 6455 §4.1).
+  `Run`과 `OnConnectError`가 오류를 받는다. 서브프로토콜을 아예 선택하지 않은 응답은 그대로
+  받아들인다. ([#46](https://github.com/seanlee0923/ocpp/issues/46))
+- csms: 기본 `ValidateIdentity`가 OCPP identifierString 문자 `*`, `=`, `+`, `|`, `@`도 받는다.
+  `:`는 Basic Auth 구분자라 계속 거부한다. 전에 받던 identity는 그대로 받는다. ([#50](https://github.com/seanlee0923/ocpp/issues/50))
+- v16: 값이 없어도 되는 배열 5개(`SendLocalListRequest.LocalAuthorizationList`,
+  `GetConfigurationConfirmation.ConfigurationKey`·`UnknownKey`, `GetConfigurationRequest.Key`,
+  `StopTransactionRequest.TransactionData`)의 빈 슬라이스를 생략하지 않고 `[]`로 보낸다. `nil`은
+  전처럼 생략한다. OCPP 1.6 스키마에서 둘 다 유효하다. 빈 슬라이스를 만들어 넘기던 코드는 이제
+  `[]`가 전송되므로, 생략하려면 `nil`로 두면 된다. ([#53](https://github.com/seanlee0923/ocpp/issues/53))
+
 ## [0.9.1] - 2026-12-14
 
 v0.9.0에서 올릴 때 코드 수정은 필요 없습니다.

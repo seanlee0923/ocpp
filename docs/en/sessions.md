@@ -100,3 +100,6 @@ server, err := csms.New(csms.Config{
 It is asked only when no subprotocol is offered at all; a station offering an
 unsupported one is still rejected. It runs before authentication, so the
 identity is not yet verified.
+
+A station may spread its subprotocols over several `Sec-WebSocket-Protocol`
+lines; they are read as one list.
