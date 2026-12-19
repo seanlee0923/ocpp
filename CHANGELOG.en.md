@@ -9,6 +9,10 @@ the same major version.
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-19
+
+Upgrading from v0.10.0 needs no code changes.
+
 ### Fixed
 
 - A replaced session waiting for responses dropped any CALL arriving on its
@@ -650,7 +654,8 @@ layer.
   helper (`callBooted`). Public method names, signatures, and behavior are
   unchanged.
 
-[Unreleased]: https://github.com/seanlee0923/ocpp/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/seanlee0923/ocpp/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/seanlee0923/ocpp/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/seanlee0923/ocpp/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/seanlee0923/ocpp/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/seanlee0923/ocpp/compare/v0.8.0...v0.9.0
