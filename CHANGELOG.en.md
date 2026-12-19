@@ -9,6 +9,10 @@ the same major version.
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-19
+
+Upgrading from v0.11.0 needs no code changes.
+
 ### Fixed
 
 - `csms.Call` and `station.Call` sometimes returned the connection's close error instead
@@ -705,7 +709,8 @@ layer.
   helper (`callBooted`). Public method names, signatures, and behavior are
   unchanged.
 
-[Unreleased]: https://github.com/seanlee0923/ocpp/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/seanlee0923/ocpp/compare/v0.11.1...HEAD
+[0.11.1]: https://github.com/seanlee0923/ocpp/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/seanlee0923/ocpp/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/seanlee0923/ocpp/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/seanlee0923/ocpp/compare/v0.9.1...v0.10.0
