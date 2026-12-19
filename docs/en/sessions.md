@@ -36,7 +36,7 @@ connection stays open for up to three more seconds: a station that answers and
 reconnects at once can have its new connection ready before the response has
 been read. Meanwhile the old session only receives responses. A new `Call` on it
 fails with `ErrSessionReplaced`, and CALLs arriving on the old connection are not
-handled. With no `Call` waiting, it is closed at once.
+handled and are answered with `GenericError`. With no `Call` waiting, it is closed at once.
 
 `OnConnect` is called synchronously after the read loop has already
 started, so it does not block inbound message processing — but the

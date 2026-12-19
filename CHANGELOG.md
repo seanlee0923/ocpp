@@ -9,6 +9,12 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ## [Unreleased]
 
+### Fixed
+
+- 교체된 세션이 응답을 기다리는 동안 그 연결로 들어온 CALL을 응답·로그·메트릭 없이 버리던
+  문제. 이제 `GenericError` CALLERROR로 답하고 로그와 메트릭에 남긴다. 또 이 세션이
+  `Shutdown`에 닫히지 않아 최대 3초 더 살아 있던 문제도 고쳤다. ([#55](https://github.com/seanlee0923/ocpp/issues/55))
+
 ## [0.10.0] - 2026-12-19
 
 OCPP-J·WebSocket 규격에 맞추는 수정이 모인 릴리스입니다. **v0.9.1에서 올릴 때는 아래

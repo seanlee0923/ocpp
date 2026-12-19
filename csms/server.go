@@ -158,6 +158,9 @@ type Server struct {
 	upgrader   websocket.Upgrader
 	sessionsMu sync.RWMutex
 	sessions   map[string]*sessionEntry
+	// retiring holds replaced sessions still waiting for responses, so that
+	// Shutdown reaches them; they are no longer in sessions.
+	retiring map[*Session]struct{}
 	// sessionCount is the number of entries in sessions that hold a session,
 	// changed only under sessionsMu.
 	sessionCount        atomic.Int64
@@ -246,6 +249,7 @@ func New(config Config) (*Server, error) {
 	server := &Server{
 		config:   config,
 		sessions: make(map[string]*sessionEntry),
+		retiring: make(map[*Session]struct{}),
 		upgrader: websocket.Upgrader{
 			HandshakeTimeout: config.HandshakeTimeout,
 			CheckOrigin:      config.CheckOrigin,
@@ -406,7 +410,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if previous != nil {
-		previous.retire()
+		s.retire(previous)
 	}
 	// Record Connected before starting the read loop or calling OnConnect:
 	// both can synchronously produce other events for this session (an
@@ -573,6 +577,9 @@ func (s *Server) Shutdown(ctx context.Context) error {
 		if entry.session != nil {
 			sessions = append(sessions, entry.session)
 		}
+	}
+	for session := range s.retiring {
+		sessions = append(sessions, session)
 	}
 	s.sessionsMu.RUnlock()
 	for _, session := range sessions {
@@ -776,9 +783,11 @@ func (s *Server) readLoop(session *Session) error {
 		}
 		if session.replaced.Load() {
 			// Only responses still matter; see Session.retire.
-			switch message.(type) {
+			switch value := message.(type) {
 			case protocol.CallResult, protocol.CallError:
 				session.resolve(message)
+			case protocol.Call:
+				s.rejectReplacedCall(session, value)
 			}
 			continue
 		}
@@ -822,6 +831,37 @@ func (s *Server) ignoreMessage(session *Session, unsupported *protocol.Unsupport
 	record := sessionLogRecord(session, LogWarn, LogMessageIgnored)
 	record.MessageType, record.MessageID, record.Reason = unsupported.Type, unsupported.ID, "unsupported_message_type"
 	s.log(session.Context(), record)
+}
+
+// retire hands a replaced session to Session.retire, remembering it until it
+// has ended.
+func (s *Server) retire(session *Session) {
+	s.sessionsMu.Lock()
+	s.retiring[session] = struct{}{}
+	s.sessionsMu.Unlock()
+	go func() {
+		<-session.Done()
+		s.sessionsMu.Lock()
+		delete(s.retiring, session)
+		s.sessionsMu.Unlock()
+	}()
+	session.retire()
+}
+
+// rejectReplacedCall answers a CALL that arrives on a replaced session, which
+// takes no new work.
+func (s *Server) rejectReplacedCall(session *Session, call protocol.Call) {
+	record := sessionLogRecord(session, LogWarn, LogCallRejected)
+	record.MessageType, record.MessageID, record.Action, record.ErrorCode, record.Reason =
+		protocol.CallType, call.ID, call.Action, GenericError, "session_replaced"
+	s.log(session.Context(), record)
+	session.recordMetric(MetricEvent{
+		Type: MetricCallRejected, Identity: session.identity, Version: session.version,
+		MessageType: protocol.CallType, Action: call.Action, ErrorCode: GenericError,
+	})
+	_ = session.send(session.Context(), protocol.CallError{
+		ID: call.ID, Code: GenericError, Description: "session was replaced", Details: json.RawMessage(`{}`),
+	})
 }
 
 // rejectInvalidCall answers a CALL that is not valid OCPP-J but has a readable

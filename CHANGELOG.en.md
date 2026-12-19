@@ -9,6 +9,13 @@ the same major version.
 
 ## [Unreleased]
 
+### Fixed
+
+- A replaced session waiting for responses dropped any CALL arriving on its
+  connection without an answer, log or metric. It now answers with a
+  `GenericError` CALLERROR and logs and counts it. `Shutdown` also did not close
+  such a session, which stayed open for up to three more seconds. ([#55](https://github.com/seanlee0923/ocpp/issues/55))
+
 ## [0.10.0] - 2026-12-19
 
 A release of fixes that bring the OCPP-J and WebSocket handling in line with the

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -137,6 +138,11 @@ func TestReplacedSessionWithoutResponseStillEnds(t *testing.T) {
 	f.replace(t)
 
 	_ = f.old.WriteMessage(websocket.TextMessage, []byte(`[2,"late","Heartbeat",{}]`))
+	// It is told so rather than left waiting.
+	_ = f.old.SetReadDeadline(time.Now().Add(2 * time.Second))
+	if _, data, err := f.old.ReadMessage(); err != nil || !strings.HasPrefix(string(data), `[4,"late","GenericError"`) {
+		t.Errorf("CALL on the replaced connection: %s, %v", data, err)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if _, err := Call[v16.ResetRequest, v16.ResetConfirmation](ctx, f.session, v16.ResetRequest{Type: v16.ResetRequestTypeSoft}); !errors.Is(err, ErrSessionReplaced) {
@@ -157,5 +163,28 @@ func TestReplacedSessionWithoutResponseStillEnds(t *testing.T) {
 	f.assertEndedReplaced(t)
 	if count := f.heartbeats.Load(); count != 0 {
 		t.Errorf("the replaced connection had %d CALLs handled", count)
+	}
+}
+
+// A session waiting out its grace period is still closed by Shutdown.
+func TestShutdownClosesAReplacedSessionStillWaiting(t *testing.T) {
+	f := newReplaceFixture(t)
+	f.call(t)
+	f.replace(t)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	started := time.Now()
+	if err := f.server.Shutdown(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// Both the new session and the replaced one end now, not after the grace
+	// period.
+	for range 2 {
+		select {
+		case <-f.ended:
+		case <-time.After(time.Second):
+			t.Fatalf("a session was still open %v after Shutdown began", time.Since(started))
+		}
 	}
 }
