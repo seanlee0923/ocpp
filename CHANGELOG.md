@@ -9,8 +9,16 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ## [Unreleased]
 
+### Added
+
+- csms: 2.0.1과 2.1 연결에서 WebSocket 압축(RFC 7692)을 협상한다. 두 버전은 CSMS의 압축 지원을
+  요구한다. 충전기가 제안할 때만 켜지고 1.6에는 적용하지 않는다. 끄려면 `Config.DisableCompression`.
+  ([#57](https://github.com/seanlee0923/ocpp/issues/57))
+
 ### Fixed
 
+- csms: `ReadLimit`이 압축을 푼 뒤의 메시지 크기에도 적용된다. 압축을 켜면 작은 프레임이 한도를 크게
+  넘는 메시지로 풀릴 수 있어서, 한도를 넘으면 close 코드 `1009`로 연결을 닫는다. ([#57](https://github.com/seanlee0923/ocpp/issues/57))
 - OCPP 2.1: 잘못된 응답(CALLRESULT)을 받으면 `CALLRESULTERROR`로 답하고, 그 응답을 기다리던
   `Call`은 오류로 끝난다(2.1 Part 2 FR.06). 스키마에 맞지 않거나 payload가 객체가 아닌 응답이
   해당한다. 전에는 받기만 하고 보내지 않았고, 형식이 깨진 응답은 연결을 닫았다. 아무도 기다리지 않는

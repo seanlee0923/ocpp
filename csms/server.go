@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
 	"github.com/seanlee0923/ocpp/internal/rpcerror"
+	"github.com/seanlee0923/ocpp/internal/wsread"
 	"github.com/seanlee0923/ocpp/protocol"
 )
 
@@ -137,6 +138,12 @@ type Config struct {
 	// anything slow, such as a database write, should be handed to another
 	// goroutine. It may be called concurrently and must not use Call.
 	OnFrame func(*Session, protocol.Frame)
+	// DisableCompression stops the server from negotiating WebSocket
+	// compression (RFC 7692). OCPP 2.0.1 and 2.1 require a CSMS to support it,
+	// so it is negotiated with a Charging Station that offers it, on those
+	// versions only; OCPP 1.6 recommends against compression. ReadLimit also
+	// bounds a compressed message once it is decompressed.
+	DisableCompression bool
 	// IgnoreInvalidMessages keeps the connection open when a message is not
 	// valid OCPP-J in any way, including broken JSON and invalid UTF-8,
 	// dropping just that message. OCPP 2.x peers are told with an
@@ -335,7 +342,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if len(offered) > 0 {
 		responseHeader = http.Header{"Sec-Websocket-Protocol": {string(version)}}
 	}
-	conn, err := s.upgrader.Upgrade(w, r, responseHeader)
+	upgrader := s.upgrader
+	upgrader.EnableCompression = !s.config.DisableCompression && version != protocol.OCPP16
+	conn, err := upgrader.Upgrade(w, r, responseHeader)
 	if err != nil {
 		return
 	}
@@ -743,7 +752,7 @@ func (s *Server) unregisterSession(session *Session) {
 
 func (s *Server) readLoop(session *Session) error {
 	for {
-		messageType, data, err := session.conn.ReadMessage()
+		messageType, data, err := wsread.Message(session.conn, s.config.ReadLimit)
 		if err != nil {
 			if netErr, ok := err.(interface{ Timeout() bool }); ok && netErr.Timeout() {
 				return fmt.Errorf("%w: %v", ErrPongTimeout, err)

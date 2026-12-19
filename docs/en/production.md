@@ -83,6 +83,18 @@ connection stays open, invalid UTF-8 included. On OCPP 2.x, one that could have
 been a CALL is answered with an `RpcFrameworkError`, with the ID `"-1"` when it
 cannot be read. Use `OnFrame` to see what was received.
 
+## WebSocket compression
+
+OCPP 2.0.1 and 2.1 require a CSMS to support WebSocket compression (RFC 7692,
+`permessage-deflate`). `csms.Server` negotiates it when the Charging Station
+offers it, on 2.0.1 and 2.1 connections only; 1.6 recommends against compression,
+so it is not negotiated there. Set `Config.DisableCompression` to turn it off.
+
+`Config.ReadLimit` also applies to a message once it is decompressed, since a
+small compressed frame can expand to something very large. A message over the
+limit closes the connection with code `1009`. `station` does not offer
+compression.
+
 ## Proxy and TLS
 
 If TLS is terminated at a reverse proxy, the current core does not

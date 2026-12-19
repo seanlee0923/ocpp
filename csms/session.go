@@ -440,6 +440,8 @@ func publicCloseReason(cause error) (int, string) {
 		return websocket.CloseNormalClosure, "idle timeout"
 	case errors.Is(cause, ErrPongTimeout):
 		return websocket.CloseGoingAway, "pong timeout"
+	case errors.Is(cause, websocket.ErrReadLimit):
+		return websocket.CloseMessageTooBig, "message too big"
 	case errors.Is(cause, protocol.ErrInvalidUTF8):
 		return websocket.CloseInvalidFramePayloadData, "invalid UTF-8"
 	case errors.Is(cause, protocol.ErrBinaryMessage):

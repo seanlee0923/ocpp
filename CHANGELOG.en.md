@@ -9,8 +9,18 @@ the same major version.
 
 ## [Unreleased]
 
+### Added
+
+- csms: negotiates WebSocket compression (RFC 7692) on 2.0.1 and 2.1 connections,
+  which both require a CSMS to support. It is on only when the Charging Station
+  offers it, and not used on 1.6. Turn it off with `Config.DisableCompression`.
+  ([#57](https://github.com/seanlee0923/ocpp/issues/57))
+
 ### Fixed
 
+- csms: `ReadLimit` also applies to a message once decompressed. With compression
+  on, a small frame can expand far past the limit, so a message over it closes
+  the connection with code `1009`. ([#57](https://github.com/seanlee0923/ocpp/issues/57))
 - OCPP 2.1: an invalid response (CALLRESULT) is answered with a `CALLRESULTERROR`,
   and the `Call` waiting for it ends with an error (2.1 Part 2 FR.06). This covers a
   response that breaks the schema or whose payload is not an object. It used to

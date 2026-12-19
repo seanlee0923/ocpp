@@ -75,6 +75,16 @@ CALL은 상대가 응답을 기다리고 있으므로, ID를 읽을 수 있으�
 있는 경우 ID를 읽을 수 없으면 `"-1"`로 `RpcFrameworkError`를 보낸다. 무엇을 받았는지는
 `OnFrame`으로 확인한다.
 
+## WebSocket 압축
+
+OCPP 2.0.1과 2.1은 CSMS가 WebSocket 압축(RFC 7692, `permessage-deflate`)을 지원하도록 요구합니다.
+`csms.Server`는 충전기가 제안할 때만 이를 협상하며, 2.0.1과 2.1 연결에만 적용합니다. 1.6은 압축을
+권장하지 않아 협상하지 않습니다. 쓰지 않으려면 `Config.DisableCompression`을 켭니다.
+
+`Config.ReadLimit`은 압축을 푼 뒤의 메시지 크기에도 적용됩니다. 압축된 프레임은 작아도 풀면 크게
+부풀 수 있기 때문입니다. 한도를 넘으면 close 코드 `1009`로 연결을 닫습니다. 충전기(`station`)는
+압축을 제안하지 않습니다.
+
 ## Proxy와 TLS
 
 TLS를 reverse proxy에서 종료한다면 현재 core는 proxy header를 인증된 client certificate로
