@@ -43,6 +43,12 @@ Periodic event stream directions:
   `AdjustPeriodicEventStream`
 - Charging Station → CSMS SEND: `NotifyPeriodicEventStream`
 
+## Known limitations
+
+The `data` of `DataTransfer` is an `any`, so a received `"data": null` cannot be told
+from no `data`, and sending it on leaves `data` out. To send `null`, use
+`Data: json.RawMessage("null")`. ([#52](https://github.com/seanlee0923/ocpp/issues/52))
+
 ## Left to the application
 
 The Profile only manages the typed transport boundary and Boot state.

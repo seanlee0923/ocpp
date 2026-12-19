@@ -42,6 +42,10 @@ err = profile.HandleBootNotification(func(
 wrapper가 없는 Action(monitoring, display, reservation, local authorization list 등)도
 생성 타입과 `csms.Handle`, `csms.Call`로 사용할 수 있다.
 
+`DataTransfer`의 `data`는 `any` 타입이라 받은 `"data": null`과 `data`가 없는 경우를 구분하지
+못하며, 그대로 다시 보내면 `data`가 빠진다. 보낼 때 `null`이 필요하면
+`Data: json.RawMessage("null")`을 쓴다. ([#52](https://github.com/seanlee0923/ocpp/issues/52))
+
 등록 상태 처리는 1.6과 같다([Boot 등록 상태와 재연결](registration.md)). `Pending`/`Rejected`
 세션의 outbound call은 `ocpp201.ErrNotBooted`를 반환한다.
 

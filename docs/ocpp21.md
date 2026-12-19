@@ -39,6 +39,12 @@ OCPP 2.1 Profile은 Core 외에 다음 서버 API를 제공합니다.
 - CSMS → Charging Station CALL: `GetPeriodicEventStream`, `AdjustPeriodicEventStream`
 - Charging Station → CSMS SEND: `NotifyPeriodicEventStream`
 
+## 알려진 한계
+
+`DataTransfer`의 `data`는 `any` 타입이라 받은 `"data": null`과 `data`가 없는 경우를 구분하지
+못하며, 그대로 다시 보내면 `data`가 빠진다. 보낼 때 `null`이 필요하면
+`Data: json.RawMessage("null")`을 쓴다. ([#52](https://github.com/seanlee0923/ocpp/issues/52))
+
 ## 애플리케이션의 몫
 
 Profile은 typed 통신 경계와 Boot 상태만 관리합니다. 스케줄 계산, DER 상태, tariff와

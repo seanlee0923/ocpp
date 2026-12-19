@@ -45,6 +45,10 @@ Actions without a wrapper (monitoring, display, reservation, local authorization
 lists and more) are available through the generated types with `csms.Handle` and
 `csms.Call`.
 
+The `data` of `DataTransfer` is an `any`, so a received `"data": null` cannot be told
+from no `data`, and sending it on leaves `data` out. To send `null`, use
+`Data: json.RawMessage("null")`. ([#52](https://github.com/seanlee0923/ocpp/issues/52))
+
 Registration state works as in 1.6
 ([Boot registration state and reconnects](registration.md)). Outbound calls on a
 `Pending` or `Rejected` session return `ocpp201.ErrNotBooted`.
