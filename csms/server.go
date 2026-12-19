@@ -779,11 +779,11 @@ func (s *Server) readLoop(session *Session) error {
 				continue
 			}
 			// OCPP 2.1 answers a CALLRESULT that is not valid with a
-			// CALLRESULTERROR, which ends the Call waiting for it.
-			if reply, ok := rpcerror.ForReadableResult(session.version, data); ok {
-				if session.fail(reply.ID, fmt.Errorf("invalid CALLRESULT from Charging Station: %w", err)) {
-					_ = session.send(session.Context(), reply)
-				}
+			// CALLRESULTERROR, which ends the Call waiting for it. One nobody is
+			// waiting for is handled like any other invalid message.
+			if reply, ok := rpcerror.ForReadableResult(session.version, data); ok &&
+				session.fail(reply.ID, fmt.Errorf("invalid CALLRESULT from Charging Station: %w", err)) {
+				_ = session.send(session.Context(), reply)
 				continue
 			}
 			// A CALL is waiting for an answer, so one whose ID can be read

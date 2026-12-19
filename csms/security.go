@@ -305,8 +305,10 @@ func (s *Server) securityEvent(ctx context.Context, event SecurityEvent) {
 //
 // Go does not offer the RSA key exchange suites by default, so a Charging
 // Station that supports only those cannot connect without this. They lack
-// forward secrecy, which ECDHE gives, so the ECDHE ones are preferred when the
-// station offers them. TLS 1.3 suites are not configurable and always on.
+// forward secrecy, which ECDHE gives. Go ignores the order of the list and
+// picks the suite itself, preferring ECDHE when the station offers it; leave
+// the RSA ones out if every station you serve supports ECDHE. TLS 1.3 suites
+// are not configurable and always on.
 // The ECDSA suites need a certificate with an ECDSA key: give the server
 // both an RSA and an ECDSA certificate in tls.Config.Certificates to serve
 // every station.

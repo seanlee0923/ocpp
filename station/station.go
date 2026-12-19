@@ -21,6 +21,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
 	"github.com/seanlee0923/ocpp/internal/rpcerror"
+	"github.com/seanlee0923/ocpp/internal/wsread"
 	"github.com/seanlee0923/ocpp/protocol"
 )
 
@@ -527,6 +528,8 @@ func (c *stationConn) sendCloseFrame(cause error) {
 		code, reason = websocket.CloseNormalClosure, "station stopped"
 	case errors.Is(cause, ErrReconnectRequested):
 		code, reason = websocket.CloseNormalClosure, "reconnecting"
+	case errors.Is(cause, websocket.ErrReadLimit):
+		code, reason = websocket.CloseMessageTooBig, "message too big"
 	case errors.Is(cause, protocol.ErrInvalidUTF8):
 		code, reason = websocket.CloseInvalidFramePayloadData, "invalid UTF-8"
 	case errors.Is(cause, protocol.ErrBinaryMessage):
@@ -632,9 +635,13 @@ func (c *stationConn) rejectResult(version protocol.Version, id string, code pro
 	if encoded, err := json.Marshal(map[string]string{"error": cause.Error()}); err == nil {
 		details = encoded
 	}
-	_ = c.send(c.ctx, protocol.CallResultError{
-		ID: id, Code: code, Description: "response payload does not conform to the OCPP schema", Details: details,
-	})
+	// Not waited for: the Call has failed already, and a stalled peer must not
+	// delay it by a write timeout.
+	go func() {
+		_ = c.send(c.ctx, protocol.CallResultError{
+			ID: id, Code: code, Description: "response payload does not conform to the OCPP schema", Details: details,
+		})
+	}()
 }
 
 func (c *stationConn) resolve(message protocol.Message) {
@@ -1156,7 +1163,7 @@ func (s *Station) runConnection(ctx context.Context, stop <-chan struct{}, conn 
 
 func (s *Station) readLoop(conn *stationConn) error {
 	for {
-		messageType, data, err := conn.conn.ReadMessage()
+		messageType, data, err := wsread.Message(conn.conn, s.readLimit)
 		if err != nil {
 			// With PongTimeout enabled, an expired read deadline surfaces
 			// here as an ordinary net timeout. Naming it ErrPongTimeout
@@ -1189,11 +1196,11 @@ func (s *Station) readLoop(conn *stationConn) error {
 				continue
 			}
 			// OCPP 2.1 answers a CALLRESULT that is not valid with a
-			// CALLRESULTERROR, which ends the Call waiting for it.
-			if reply, ok := rpcerror.ForReadableResult(s.config.Version, data); ok {
-				if conn.fail(reply.ID, fmt.Errorf("invalid CALLRESULT from CSMS: %w", err)) {
-					_ = conn.send(conn.ctx, reply)
-				}
+			// CALLRESULTERROR, which ends the Call waiting for it. One nobody is
+			// waiting for is handled like any other invalid message.
+			if reply, ok := rpcerror.ForReadableResult(s.config.Version, data); ok &&
+				conn.fail(reply.ID, fmt.Errorf("invalid CALLRESULT from CSMS: %w", err)) {
+				_ = conn.send(conn.ctx, reply)
 				continue
 			}
 			// A CALL is waiting for an answer, so one whose ID can be read

@@ -231,9 +231,13 @@ func (s *Session) rejectResult(id string, code ErrorCode, cause error) {
 	if encoded, err := json.Marshal(map[string]string{"error": cause.Error()}); err == nil {
 		details = encoded
 	}
-	_ = s.send(s.Context(), protocol.CallResultError{
-		ID: id, Code: code, Description: "response payload does not conform to the OCPP schema", Details: details,
-	})
+	// Not waited for: the Call has failed already, and a stalled peer must not
+	// delay it by a write timeout.
+	go func() {
+		_ = s.send(s.Context(), protocol.CallResultError{
+			ID: id, Code: code, Description: "response payload does not conform to the OCPP schema", Details: details,
+		})
+	}()
 }
 
 func (s *Session) resolve(message protocol.Message) bool {

@@ -85,3 +85,34 @@ func TestStationAnswersAnInvalidCallResultWithCallResultError(t *testing.T) {
 		})
 	}
 }
+
+// An invalid response nobody is waiting for is handled like any other invalid
+// message: it ends the connection.
+func TestStationEndsTheConnectionOnAnInvalidUnsolicitedCallResult(t *testing.T) {
+	upgrader := websocket.Upgrader{Subprotocols: []string{string(protocol.OCPP21)}}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := upgrader.Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer func() { _ = conn.Close() }()
+		_ = conn.WriteMessage(websocket.TextMessage, []byte(`[3,"nobody-asked",[]]`))
+		_ = conn.SetReadDeadline(time.Now().Add(3 * time.Second))
+		_, _, _ = conn.ReadMessage()
+	}))
+	defer server.Close()
+	disconnected := make(chan error, 1)
+	st, err := station.New(station.Config{
+		URL: wsURL(server.URL), Identity: "CP-001", Version: protocol.OCPP21,
+		OnDisconnect: func(_ *station.Station, err error) { disconnected <- err },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	runInBackground(t, st)
+	select {
+	case <-disconnected:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the station kept the connection")
+	}
+}

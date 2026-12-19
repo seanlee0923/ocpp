@@ -100,17 +100,30 @@ func TestInvalidCallResultIsAnsweredWithCallResultError(t *testing.T) {
 	}
 }
 
-// A response nobody is waiting for is ignored, valid or not.
+// A response nobody is waiting for is not answered, and an invalid one is
+// handled like any other invalid message: it ends the connection, or is
+// dropped with IgnoreInvalidMessages.
 func TestInvalidUnsolicitedCallResultIsNotAnswered(t *testing.T) {
-	conn := interopDial(t, Config{}, protocol.OCPP21)
+	disconnected := make(chan error, 1)
+	conn := interopDial(t, Config{OnDisconnect: func(_ *Session, err error) { disconnected <- err }}, protocol.OCPP21)
 	if err := conn.WriteMessage(websocket.TextMessage, []byte(`[3,"nobody-asked",[]]`)); err != nil {
 		t.Fatal(err)
 	}
-	if err := conn.WriteMessage(websocket.TextMessage, []byte(`[2,"after","Unregistered",{}]`)); err != nil {
+	select {
+	case <-disconnected:
+	case <-time.After(2 * time.Second):
+		t.Fatal("an invalid response nobody waits for did not end the connection")
+	}
+
+	kept := interopDial(t, Config{IgnoreInvalidMessages: true}, protocol.OCPP21)
+	if err := kept.WriteMessage(websocket.TextMessage, []byte(`[3,"nobody-asked",[]]`)); err != nil {
 		t.Fatal(err)
 	}
-	_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
-	_, data, err := conn.ReadMessage()
+	if err := kept.WriteMessage(websocket.TextMessage, []byte(`[2,"after","Unregistered",{}]`)); err != nil {
+		t.Fatal(err)
+	}
+	_ = kept.SetReadDeadline(time.Now().Add(2 * time.Second))
+	_, data, err := kept.ReadMessage()
 	if err != nil || !strings.Contains(string(data), `"after","NotImplemented"`) {
 		t.Fatalf("got %s, %v, want the answer to the next CALL first", data, err)
 	}
