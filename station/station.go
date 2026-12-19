@@ -1061,6 +1061,13 @@ func (s *Station) dial(ctx context.Context, stop <-chan struct{}) (*stationConn,
 		_ = conn.Close()
 		return nil, fmt.Errorf("station: CSMS selected WebSocket subprotocol %q, not the offered %q", selected, s.config.Version)
 	}
+	// RFC 6455 §4.1: fail the connection if the CSMS enabled an extension the
+	// station did not offer, and it offers none. websocket.Dialer would go on
+	// to compress the connection.
+	if extensions := response.Header.Values("Sec-WebSocket-Extensions"); len(extensions) > 0 {
+		_ = conn.Close()
+		return nil, fmt.Errorf("station: CSMS enabled the WebSocket extension %q, which the station did not offer", strings.Join(extensions, ", "))
+	}
 	conn.SetReadLimit(s.readLimit)
 	connection := newStationConn(ctx, conn, s.writeTimeout, settings.pongTimeout)
 	connection.pingInterval = settings.pingInterval

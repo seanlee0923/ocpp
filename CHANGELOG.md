@@ -11,6 +11,8 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ### Fixed
 
+- station: CSMS가 충전기가 제안하지 않은 WebSocket 확장(예: `permessage-deflate`)을 켜면 연결을
+  실패시킨다(RFC 6455 §4.1). 전에는 그대로 연결을 유지하고 압축을 풀어 읽었다. ([#60](https://github.com/seanlee0923/ocpp/issues/60))
 - binary 메시지를 받으면 close 코드 `1003`으로, 잘못된 UTF-8을 받으면 `1007`로 연결을 닫는다(RFC 6455
   §7.4.1). 전에는 서버가 binary에 `1000`(정상 종료), 양쪽이 UTF-8 오류에 `1002`를 보냈고, 충전기는
   binary에 close frame 없이 연결을 끊었다. `protocol.ErrInvalidUTF8`, `protocol.ErrBinaryMessage`가

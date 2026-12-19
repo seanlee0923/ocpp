@@ -11,6 +11,9 @@ the same major version.
 
 ### Fixed
 
+- station: the connection fails if the CSMS enables a WebSocket extension the
+  station did not offer, such as `permessage-deflate` (RFC 6455 §4.1). It used
+  to stay connected and decompress what it read. ([#60](https://github.com/seanlee0923/ocpp/issues/60))
 - A binary message now closes the connection with code `1003`, and invalid UTF-8
   with `1007` (RFC 6455 §7.4.1). The server used to send `1000` (normal
   closure) for a binary message, both sides sent `1002` for invalid UTF-8, and the
