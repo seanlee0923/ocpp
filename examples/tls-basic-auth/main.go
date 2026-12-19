@@ -30,9 +30,14 @@ func main() {
 		log.Fatal(err)
 	}
 	httpServer := &http.Server{
-		Addr:      ":8443",
-		Handler:   ocppServer,
-		TLSConfig: &tls.Config{MinVersion: tls.VersionTLS12},
+		Addr:    ":8443",
+		Handler: ocppServer,
+		TLSConfig: &tls.Config{
+			MinVersion: tls.VersionTLS12,
+			// OCPP 2.0.1 A00.FR.318 requires the CSMS to support the RSA key
+			// exchange suites, which Go does not offer by default.
+			CipherSuites: csms.TLSCipherSuites(),
+		},
 	}
 	log.Fatal(httpServer.ListenAndServeTLS(certFile, keyFile))
 }

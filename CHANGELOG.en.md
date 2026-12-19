@@ -11,6 +11,11 @@ the same major version.
 
 ### Added
 
+- `csms.TLSCipherSuites()`: the TLS cipher suites OCPP 2.0.1 A00.FR.318 requires of a
+  CSMS. Go does not offer the RSA key exchange suites by default, so a station that
+  supports only those could not connect. The TLS examples use it, the mTLS example
+  also checks the certificate's organization (O), and the security documentation
+  covers the TLS configuration and the Profile 3 certificate checks. ([#61](https://github.com/seanlee0923/ocpp/issues/61))
 - csms: negotiates WebSocket compression (RFC 7692) on 2.0.1 and 2.1 connections,
   which both require a CSMS to support. It is on only when the Charging Station
   offers it, and not used on 1.6. Turn it off with `Config.DisableCompression`.

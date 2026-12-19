@@ -46,6 +46,32 @@ HTTP goroutine에서 동기 실행되므로, 느리거나 멈춘 구현체는 �
 대기 중인 upgrade는 클라이언트가 TCP 연결을 유지하는 한 계속 남는다. 두 콜백 모두 빠르게
 반환해야 한다.
 
+## TLS 설정과 인증서 검증
+
+OCPP 2.0.1/2.1(Part 2 A00.FR.318)은 CSMS가 다음 네 가지 암호 스위트를 지원하도록 요구합니다.
+`TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256`, `TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384`,
+`TLS_RSA_WITH_AES_128_GCM_SHA256`, `TLS_RSA_WITH_AES_256_GCM_SHA384`. Go의 기본 설정은 RSA 키 교환
+스위트를 제공하지 않으므로, 그것만 지원하는 충전기는 접속하지 못합니다. `tls.Config`에
+`csms.TLSCipherSuites()`를 지정하세요. ECDSA 스위트에는 ECDSA 키의 인증서가 필요하므로, 모든
+충전기를 받으려면 RSA와 ECDSA 인증서를 `Certificates`에 함께 넣습니다. TLS 최소 버전은 1.2입니다
+(A00.FR.313).
+
+```go
+TLSConfig: &tls.Config{
+    MinVersion:   tls.VersionTLS12,
+    CipherSuites: csms.TLSCipherSuites(),
+},
+```
+
+Profile 3에서는 라이브러리가 인증서 체인이 검증됐는지만 확인합니다. 아래 두 가지는
+`Authenticator`에서 직접 확인해야 합니다.
+
+- 인증서가 이 충전기의 것인지: subject의 CN이 충전기 식별자인지 (A00.FR.405)
+- 인증서를 운영사가 발급했는지: subject의 O(organization)가 운영사 이름인지 (A00.FR.404)
+
+[mTLS 예제](../examples/mtls)가 둘 다 보여 줍니다. 비밀번호는 UTF-8 문자열로 보내야 하고(A00.FR.205)
+OCPP 2.0.1은 최소 16자를 요구하므로, 비밀번호 정책은 `Authenticator`에서 정합니다.
+
 실행 가능한 설정 예제:
 
 - [Security Profile 1 Basic Auth](../examples/basic-auth)

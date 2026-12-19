@@ -11,6 +11,10 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ### Added
 
+- `csms.TLSCipherSuites()`: OCPP 2.0.1 A00.FR.318이 CSMS에 요구하는 TLS 암호 스위트. Go 기본 설정은
+  RSA 키 교환 스위트를 제공하지 않아 그것만 지원하는 충전기가 접속하지 못했다. TLS 예제에 적용하고
+  mTLS 예제는 인증서의 조직(O)도 확인하며, 보안 문서에 TLS 설정과 프로필 3 인증서 검증을 설명했다.
+  ([#61](https://github.com/seanlee0923/ocpp/issues/61))
 - csms: 2.0.1과 2.1 연결에서 WebSocket 압축(RFC 7692)을 협상한다. 두 버전은 CSMS의 압축 지원을
   요구한다. 충전기가 제안할 때만 켜지고 1.6에는 적용하지 않는다. 끄려면 `Config.DisableCompression`.
   ([#57](https://github.com/seanlee0923/ocpp/issues/57))

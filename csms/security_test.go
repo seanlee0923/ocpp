@@ -5,6 +5,8 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/base64"
+	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -331,4 +333,52 @@ func dialStationWithHeader(t *testing.T, serverURL string, version protocol.Vers
 		t.Fatal(err)
 	}
 	return conn
+}
+
+// A00.FR.318: the CSMS supports the four cipher suites the specification
+// names. Go's default configuration refuses the two RSA key exchange ones.
+func TestTLSCipherSuitesServeAStationThatOnlySupportsRSAKeyExchange(t *testing.T) {
+	handler := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})
+	for _, test := range []struct {
+		suite   uint16
+		offered []uint16 // the server's CipherSuites
+		want    bool
+	}{
+		{tls.TLS_RSA_WITH_AES_128_GCM_SHA256, nil, false}, // Go's default
+		{tls.TLS_RSA_WITH_AES_128_GCM_SHA256, TLSCipherSuites(), true},
+		{tls.TLS_RSA_WITH_AES_256_GCM_SHA384, TLSCipherSuites(), true},
+		{tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, TLSCipherSuites(), true},
+		{tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384, TLSCipherSuites(), true},
+	} {
+		server := httptest.NewUnstartedServer(handler)
+		server.Config.ErrorLog = log.New(io.Discard, "", 0)
+		server.TLS = &tls.Config{MinVersion: tls.VersionTLS12, CipherSuites: test.offered}
+		server.StartTLS()
+		client := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{
+			InsecureSkipVerify: true, MaxVersion: tls.VersionTLS12, CipherSuites: []uint16{test.suite},
+		}}}
+		response, err := client.Get(server.URL)
+		if err == nil {
+			_ = response.Body.Close()
+		}
+		if (err == nil) != test.want {
+			t.Errorf("%s with %d server suites: error = %v, want success: %v", tls.CipherSuiteName(test.suite), len(test.offered), err, test.want)
+		}
+		server.Close()
+	}
+}
+
+func TestTLSCipherSuitesContainTheRequiredFour(t *testing.T) {
+	have := make(map[uint16]bool)
+	for _, suite := range TLSCipherSuites() {
+		have[suite] = true
+	}
+	for _, required := range []uint16{
+		tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256, tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
+		tls.TLS_RSA_WITH_AES_128_GCM_SHA256, tls.TLS_RSA_WITH_AES_256_GCM_SHA384,
+	} {
+		if !have[required] {
+			t.Errorf("%s is missing", tls.CipherSuiteName(required))
+		}
+	}
 }

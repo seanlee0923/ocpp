@@ -51,6 +51,36 @@ attempt rather than the whole server — but if it never returns, that
 goroutine and the pending upgrade leak for as long as the client keeps the
 underlying TCP connection open. Both should return promptly.
 
+## TLS configuration and certificate checks
+
+OCPP 2.0.1/2.1 (Part 2 A00.FR.318) require a CSMS to support four cipher suites:
+`TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256`, `TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384`,
+`TLS_RSA_WITH_AES_128_GCM_SHA256` and `TLS_RSA_WITH_AES_256_GCM_SHA384`. Go does not
+offer the RSA key exchange suites by default, so a Charging Station that supports
+only those cannot connect. Set `csms.TLSCipherSuites()` in the `tls.Config`. The
+ECDSA suites need a certificate with an ECDSA key, so to serve every station give
+`Certificates` both an RSA and an ECDSA certificate. The minimum TLS version is
+1.2 (A00.FR.313).
+
+```go
+TLSConfig: &tls.Config{
+    MinVersion:   tls.VersionTLS12,
+    CipherSuites: csms.TLSCipherSuites(),
+},
+```
+
+With Profile 3 the library only checks that the certificate chain was verified.
+Two more checks are up to your `Authenticator`:
+
+- that the certificate belongs to this station: the subject's CN is the station
+  identity (A00.FR.405)
+- that the operator issued it: the subject's O (organization) is the operator's
+  name (A00.FR.404)
+
+The [mTLS example](../../examples/mtls) shows both. The password has to be sent as a
+UTF-8 string (A00.FR.205) and OCPP 2.0.1 asks for at least 16 characters, so the
+password policy is for your `Authenticator` to set.
+
 Runnable configuration examples:
 
 - [Security Profile 1 Basic Auth](../../examples/basic-auth)

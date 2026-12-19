@@ -293,3 +293,30 @@ func (s *Server) securityEvent(ctx context.Context, event SecurityEvent) {
 		handler(ctx, event)
 	}
 }
+
+// TLSCipherSuites returns the TLS 1.2 cipher suites to set in
+// tls.Config.CipherSuites of the server that carries a Server. They are the four
+// that OCPP 2.0.1 A00.FR.318 requires a CSMS to support, plus ECDHE with an RSA
+// certificate:
+//
+//	TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256, TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
+//	TLS_RSA_WITH_AES_128_GCM_SHA256, TLS_RSA_WITH_AES_256_GCM_SHA384,
+//	TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384
+//
+// Go does not offer the RSA key exchange suites by default, so a Charging
+// Station that supports only those cannot connect without this. They lack
+// forward secrecy, which ECDHE gives, so the ECDHE ones are preferred when the
+// station offers them. TLS 1.3 suites are not configurable and always on.
+// The ECDSA suites need a certificate with an ECDSA key: give the server
+// both an RSA and an ECDSA certificate in tls.Config.Certificates to serve
+// every station.
+func TLSCipherSuites() []uint16 {
+	return []uint16{
+		tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
+		tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
+		tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+		tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
+		tls.TLS_RSA_WITH_AES_128_GCM_SHA256,
+		tls.TLS_RSA_WITH_AES_256_GCM_SHA384,
+	}
+}
