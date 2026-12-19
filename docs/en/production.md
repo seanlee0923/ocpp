@@ -65,12 +65,22 @@ server, err := csms.New(csms.Config{
 
 ## Malformed messages
 
-A message that is not valid OCPP-J (broken JSON, invalid UTF-8, wrong array
-shape) closes the connection by default. If you have a charger that sends one
-now and then, set `Config.IgnoreInvalidMessages`: only that message is dropped
-and the connection stays open, and on OCPP 2.x it is reported with an
-`RpcFrameworkError` CALLERROR when it could have been a CALL. Use `OnFrame` to
-see what was received.
+A message that is not valid OCPP-J is handled like this:
+
+| Received | By default |
+|---|---|
+| A CALL whose message ID can be read (payload missing, action not a string, payload not an object, ...) | Answered with a CALLERROR, and the **connection stays open**: `FormationViolation` on 1.6, `RpcFrameworkError` on 2.x |
+| Any other broken message (broken JSON, an ID that cannot be read, not an array, a malformed response) | The connection is closed |
+| Invalid UTF-8 | The connection is closed (RFC 6455 §8.1) |
+
+A CALL has a peer waiting for its answer, so when the ID can be read the
+library says which message was wrong instead of dropping the connection.
+
+If a charger sends one of the messages that close the connection now and then,
+set `Config.IgnoreInvalidMessages`: only that message is dropped and the
+connection stays open, invalid UTF-8 included. On OCPP 2.x, one that could have
+been a CALL is answered with an `RpcFrameworkError`, with the ID `"-1"` when it
+cannot be read. Use `OnFrame` to see what was received.
 
 ## Proxy and TLS
 

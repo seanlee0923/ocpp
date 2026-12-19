@@ -9,6 +9,17 @@ the same major version.
 
 ## [Unreleased]
 
+### Changed
+
+- **Behaviour change:** a CALL whose message ID can be read but that is not valid
+  OCPP-J (payload missing, action not a string, ...) is answered with a CALLERROR
+  instead of closing the connection: `FormationViolation` on 1.6,
+  `RpcFrameworkError` on 2.x. It used to close with `1002`. A message whose ID
+  cannot be read, a malformed response and invalid UTF-8 still close the
+  connection. With `IgnoreInvalidMessages`, 1.6 also answers a CALL it can read.
+  To keep the old behaviour, close the connection yourself from `OnFrame`.
+  ([#43](https://github.com/seanlee0923/ocpp/issues/43))
+
 ### Fixed
 
 - csms: subprotocols offered on several `Sec-WebSocket-Protocol` lines are read as

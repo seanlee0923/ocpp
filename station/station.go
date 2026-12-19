@@ -248,10 +248,15 @@ type Config struct {
 	// goroutine. It may be called concurrently and must not use Call.
 	OnFrame func(*Station, protocol.Frame)
 	// IgnoreInvalidMessages keeps the connection open when a message is not
-	// valid OCPP-J (broken JSON, invalid UTF-8, wrong shape), dropping just
-	// that message. OCPP 2.x peers are told with an RpcFrameworkError
-	// CALLERROR when the message could have been a CALL. By default such a
-	// message closes the connection. Use OnFrame to see what was received.
+	// valid OCPP-J in any way, including broken JSON and invalid UTF-8,
+	// dropping just that message. OCPP 2.x peers are told with an
+	// RpcFrameworkError CALLERROR when the message could have been a CALL.
+	//
+	// Without it, a CALL that is not valid but whose message ID can be read
+	// is answered with a CALLERROR and the connection stays open
+	// (FormationViolation on 1.6, RpcFrameworkError on 2.x). Anything else
+	// closes the connection, and invalid UTF-8 always does so, as RFC 6455
+	// requires, unless this is set. Use OnFrame to see what was received.
 	IgnoreInvalidMessages bool
 	UniqueIDGenerator     func() string // default uuid.NewString
 	// Logger receives connection and message events. It is called
@@ -1136,6 +1141,14 @@ func (s *Station) readLoop(conn *stationConn) error {
 					Level: protocol.LogWarn, Event: protocol.LogMessageIgnored,
 					MessageType: unsupported.Type, MessageID: unsupported.ID, Reason: "unsupported_message_type",
 				})
+				continue
+			}
+			// A CALL is waiting for an answer, so one whose ID can be read
+			// gets a CALLERROR and the connection stays open.
+			if reply, ok := rpcerror.ForReadableCall(s.config.Version, data); ok {
+				observed := s.observeCall(protocol.Call{ID: reply.ID})
+				observed.rejected(protocol.LogWarn, reply.Code, "invalid_message")
+				_ = conn.send(conn.ctx, reply)
 				continue
 			}
 			if s.config.IgnoreInvalidMessages {

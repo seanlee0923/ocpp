@@ -58,10 +58,21 @@ server, err := csms.New(csms.Config{
 
 ## 깨진 메시지
 
-유효한 OCPP-J가 아닌 메시지(깨진 JSON, 잘못된 UTF-8, 배열 형태 오류)를 받으면 기본적으로
-연결을 닫는다. 그런 메시지를 가끔 보내는 충전기가 있으면 `Config.IgnoreInvalidMessages`를
-켠다. 해당 메시지만 버리고 연결을 유지하며, OCPP 2.x에서는 CALL이었을 수 있는 경우
-`RpcFrameworkError` CALLERROR로 알린다. 무엇을 받았는지는 `OnFrame`으로 확인한다.
+유효한 OCPP-J가 아닌 메시지를 받으면 이렇게 처리한다.
+
+| 받은 것 | 기본 동작 |
+|---|---|
+| 메시지 ID를 읽을 수 있는 CALL (payload 누락, Action이 문자열이 아님, payload가 객체가 아님 등) | CALLERROR로 답하고 **연결 유지**. 1.6은 `FormationViolation`, 2.x는 `RpcFrameworkError` |
+| 그 밖의 깨진 메시지 (깨진 JSON, ID를 읽을 수 없음, 배열이 아님, 형태가 틀린 응답) | 연결을 닫음 |
+| 잘못된 UTF-8 | 연결을 닫음 (RFC 6455 §8.1) |
+
+CALL은 상대가 응답을 기다리고 있으므로, ID를 읽을 수 있으면 끊지 않고 어떤 메시지가 문제였는지
+알려 준다.
+
+위의 "연결을 닫음"인 메시지도 가끔 보내는 충전기가 있으면 `Config.IgnoreInvalidMessages`를 켠다.
+해당 메시지만 버리고 연결을 유지하며, 잘못된 UTF-8도 마찬가지다. OCPP 2.x에서는 CALL이었을 수
+있는 경우 ID를 읽을 수 없으면 `"-1"`로 `RpcFrameworkError`를 보낸다. 무엇을 받았는지는
+`OnFrame`으로 확인한다.
 
 ## Proxy와 TLS
 

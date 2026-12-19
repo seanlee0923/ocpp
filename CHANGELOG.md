@@ -9,6 +9,15 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ## [Unreleased]
 
+### Changed
+
+- **동작 변경:** 메시지 ID를 읽을 수 있는 CALL이 유효한 OCPP-J가 아니면(payload 누락, Action이
+  문자열이 아님 등) 연결을 닫지 않고 CALLERROR로 답한다. 1.6은 `FormationViolation`, 2.x는
+  `RpcFrameworkError`다. 전에는 `1002`로 연결을 닫았다. ID를 읽을 수 없는 메시지, 형태가 틀린
+  응답, 잘못된 UTF-8은 전처럼 연결을 닫는다. `IgnoreInvalidMessages`를 켜면 1.6도 읽을 수 있는
+  CALL에 답한다. 이전 동작이 필요하면 `OnFrame`으로 직접 연결을 닫아야 한다.
+  ([#43](https://github.com/seanlee0923/ocpp/issues/43))
+
 ### Fixed
 
 - csms: `Sec-WebSocket-Protocol`을 여러 줄로 나눠 보내도 하나의 목록으로 읽는다. 전에는 첫 줄만

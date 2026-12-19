@@ -138,10 +138,15 @@ type Config struct {
 	// goroutine. It may be called concurrently and must not use Call.
 	OnFrame func(*Session, protocol.Frame)
 	// IgnoreInvalidMessages keeps the connection open when a message is not
-	// valid OCPP-J (broken JSON, invalid UTF-8, wrong shape), dropping just
-	// that message. OCPP 2.x peers are told with an RpcFrameworkError
-	// CALLERROR when the message could have been a CALL. By default such a
-	// message closes the connection. Use OnFrame to see what was received.
+	// valid OCPP-J in any way, including broken JSON and invalid UTF-8,
+	// dropping just that message. OCPP 2.x peers are told with an
+	// RpcFrameworkError CALLERROR when the message could have been a CALL.
+	//
+	// Without it, a CALL that is not valid but whose message ID can be read
+	// is answered with a CALLERROR and the connection stays open
+	// (FormationViolation on 1.6, RpcFrameworkError on 2.x). Anything else
+	// closes the connection, and invalid UTF-8 always does so, as RFC 6455
+	// requires, unless this is set. Use OnFrame to see what was received.
 	IgnoreInvalidMessages bool
 	Logger                Logger
 	Metrics               Metrics
@@ -757,6 +762,12 @@ func (s *Server) readLoop(session *Session) error {
 				s.ignoreMessage(session, unsupported)
 				continue
 			}
+			// A CALL is waiting for an answer, so one whose ID can be read
+			// gets a CALLERROR and the connection stays open.
+			if reply, ok := rpcerror.ForReadableCall(session.version, data); ok {
+				s.rejectInvalidCall(session, reply)
+				continue
+			}
 			if s.config.IgnoreInvalidMessages {
 				s.ignoreInvalidMessage(session, data)
 				continue
@@ -811,6 +822,19 @@ func (s *Server) ignoreMessage(session *Session, unsupported *protocol.Unsupport
 	record := sessionLogRecord(session, LogWarn, LogMessageIgnored)
 	record.MessageType, record.MessageID, record.Reason = unsupported.Type, unsupported.ID, "unsupported_message_type"
 	s.log(session.Context(), record)
+}
+
+// rejectInvalidCall answers a CALL that is not valid OCPP-J but has a readable
+// ID.
+func (s *Server) rejectInvalidCall(session *Session, reply protocol.CallError) {
+	record := sessionLogRecord(session, LogWarn, LogCallRejected)
+	record.MessageType, record.MessageID, record.ErrorCode, record.Reason = protocol.CallType, reply.ID, reply.Code, "invalid_message"
+	s.log(session.Context(), record)
+	session.recordMetric(MetricEvent{
+		Type: MetricCallRejected, Identity: session.identity, Version: session.version,
+		MessageType: protocol.CallType, ErrorCode: reply.Code,
+	})
+	_ = session.send(session.Context(), reply)
 }
 
 // ignoreInvalidMessage drops a message that is not valid OCPP-J.
