@@ -9,6 +9,14 @@ the same major version.
 
 ## [Unreleased]
 
+### Fixed
+
+- `csms.Call` and `station.Call` sometimes returned the connection's close error instead
+  of the response when the peer answered and closed the connection at once. When the
+  response and the end were both ready, Go's `select` picked one at random. A response
+  that has arrived now always wins. It showed up rarely with a station that
+  reconnects right after accepting a new password. ([#62](https://github.com/seanlee0923/ocpp/issues/62))
+
 ## [0.11.0] - 2026-12-19
 
 A release that brings the library in line with the OCPP specifications and the

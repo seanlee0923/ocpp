@@ -89,33 +89,67 @@ func Call[Request protocol.Payload, Confirmation protocol.Payload](
 	}
 	s.record(protocol.MetricEvent{Type: protocol.MetricOutboundCallSent, MessageType: protocol.CallType, Action: request.ActionName()})
 
-	select {
-	case outcome := <-response:
-		if outcome.err != nil {
-			var remote *RemoteCallError
-			if errors.As(outcome.err, &remote) {
-				metric.ErrorCode = remote.Code
-			}
-			finish(protocol.MetricOutboundCallFailed)
-			return zero, outcome.err
-		}
-		if err := zero.ValidateJSON(outcome.payload); err != nil {
-			finish(protocol.MetricOutboundCallFailed)
-			conn.rejectResult(s.config.Version, id, validationErrorCode(s.config.Version, err), err)
-			return zero, fmt.Errorf("station: invalid %s confirmation from CSMS: %w", request.ActionName(), err)
-		}
-		if err := jsonint.Unmarshal(outcome.payload, &zero); err != nil {
-			finish(protocol.MetricOutboundCallFailed)
-			conn.rejectResult(s.config.Version, id, formatViolationCode(s.config.Version), err)
-			return zero, fmt.Errorf("station: decode %s confirmation: %w", request.ActionName(), err)
-		}
-		finish(protocol.MetricOutboundCallCompleted)
-		return zero, nil
-	case <-callCtx.Done():
+	outcome, ended := awaitResponse(response, callCtx.Done(), conn.closed)
+	switch ended {
+	case endedByContext:
 		finish(contextOutcome(callCtx.Err()))
 		return zero, callCtx.Err()
-	case <-conn.closed:
+	case endedByConnection:
 		finish(protocol.MetricOutboundCallFailed)
 		return zero, ErrNotConnected
+	}
+	if outcome.err != nil {
+		var remote *RemoteCallError
+		if errors.As(outcome.err, &remote) {
+			metric.ErrorCode = remote.Code
+		}
+		finish(protocol.MetricOutboundCallFailed)
+		return zero, outcome.err
+	}
+	if err := zero.ValidateJSON(outcome.payload); err != nil {
+		finish(protocol.MetricOutboundCallFailed)
+		conn.rejectResult(s.config.Version, id, validationErrorCode(s.config.Version, err), err)
+		return zero, fmt.Errorf("station: invalid %s confirmation from CSMS: %w", request.ActionName(), err)
+	}
+	if err := jsonint.Unmarshal(outcome.payload, &zero); err != nil {
+		finish(protocol.MetricOutboundCallFailed)
+		conn.rejectResult(s.config.Version, id, formatViolationCode(s.config.Version), err)
+		return zero, fmt.Errorf("station: decode %s confirmation: %w", request.ActionName(), err)
+	}
+	finish(protocol.MetricOutboundCallCompleted)
+	return zero, nil
+}
+
+// How awaitResponse ended.
+type waitEnd int
+
+const (
+	gotResponse waitEnd = iota
+	endedByContext
+	endedByConnection
+)
+
+// awaitResponse waits for the outcome of a Call. A response that has arrived
+// wins over the deadline or the connection ending, which may be ready as well by
+// the time the caller runs: select would pick among them at random, and a peer
+// that answers and closes the connection at once, as a CSMS may when it
+// restarts, would sometimes seem not to have answered.
+func awaitResponse(response <-chan callOutcome, ctxDone, connectionDone <-chan struct{}) (callOutcome, waitEnd) {
+	select {
+	case outcome := <-response:
+		return outcome, gotResponse
+	case <-ctxDone:
+	case <-connectionDone:
+	}
+	select {
+	case outcome := <-response:
+		return outcome, gotResponse
+	default:
+	}
+	select {
+	case <-ctxDone:
+		return callOutcome{}, endedByContext
+	default:
+		return callOutcome{}, endedByConnection
 	}
 }

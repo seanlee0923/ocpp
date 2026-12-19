@@ -96,38 +96,38 @@ func Call[Request protocol.Payload, Confirmation protocol.Payload](
 		MessageType: protocol.CallType, Action: request.ActionName(),
 	})
 
-	select {
-	case outcome := <-response:
-		if outcome.err != nil {
-			var remoteErr *RemoteCallError
-			if errors.As(outcome.err, &remoteErr) {
-				metric.ErrorCode = remoteErr.Code
-			}
-			finish(MetricOutboundCallFailed)
-			return zero, outcome.err
-		}
-		if err := zero.ValidateJSON(outcome.result.Payload); err != nil {
-			finish(MetricOutboundCallFailed)
-			session.rejectResult(id, validationErrorCode(session.version, err), err)
-			return zero, fmt.Errorf("invalid %s confirmation from Charging Station: %w", request.ActionName(), err)
-		}
-		if err := jsonint.Unmarshal(outcome.result.Payload, &zero); err != nil {
-			finish(MetricOutboundCallFailed)
-			session.rejectResult(id, formatViolationCode(session.version), err)
-			return zero, fmt.Errorf("decode %s confirmation: %w", request.ActionName(), err)
-		}
-		finish(MetricOutboundCallCompleted)
-		return zero, nil
-	case <-callCtx.Done():
+	outcome, ended := awaitResponse(response, callCtx.Done(), session.Done())
+	switch ended {
+	case endedByContext:
 		finish(classifyContextOutcome(callCtx.Err()))
 		return zero, callCtx.Err()
-	case <-session.Done():
+	case endedByConnection:
 		finish(MetricOutboundCallFailed)
 		if err := session.Err(); err != nil {
 			return zero, err
 		}
 		return zero, ErrSessionClosed
 	}
+	if outcome.err != nil {
+		var remoteErr *RemoteCallError
+		if errors.As(outcome.err, &remoteErr) {
+			metric.ErrorCode = remoteErr.Code
+		}
+		finish(MetricOutboundCallFailed)
+		return zero, outcome.err
+	}
+	if err := zero.ValidateJSON(outcome.result.Payload); err != nil {
+		finish(MetricOutboundCallFailed)
+		session.rejectResult(id, validationErrorCode(session.version, err), err)
+		return zero, fmt.Errorf("invalid %s confirmation from Charging Station: %w", request.ActionName(), err)
+	}
+	if err := jsonint.Unmarshal(outcome.result.Payload, &zero); err != nil {
+		finish(MetricOutboundCallFailed)
+		session.rejectResult(id, formatViolationCode(session.version), err)
+		return zero, fmt.Errorf("decode %s confirmation: %w", request.ActionName(), err)
+	}
+	finish(MetricOutboundCallCompleted)
+	return zero, nil
 }
 
 // classifyContextOutcome maps a context's terminal error to the matching
@@ -159,4 +159,38 @@ func generateUniqueID(generator UniqueIDGenerator) (id string, err error) {
 		return "", fmt.Errorf("%w: ID must contain 1 to %d characters", ErrUniqueIDGeneration, protocol.MaxUniqueIDLength)
 	}
 	return id, nil
+}
+
+// How awaitResponse ended.
+type waitEnd int
+
+const (
+	gotResponse waitEnd = iota
+	endedByContext
+	endedByConnection
+)
+
+// awaitResponse waits for the outcome of a Call. A response that has arrived
+// wins over the deadline or the connection ending, which may be ready as well by
+// the time the caller runs: select would pick among them at random, and a peer
+// that answers and closes the connection at once, as a Charging Station does to
+// reconnect, would sometimes seem not to have answered.
+func awaitResponse(response <-chan callOutcome, ctxDone, connectionDone <-chan struct{}) (callOutcome, waitEnd) {
+	select {
+	case outcome := <-response:
+		return outcome, gotResponse
+	case <-ctxDone:
+	case <-connectionDone:
+	}
+	select {
+	case outcome := <-response:
+		return outcome, gotResponse
+	default:
+	}
+	select {
+	case <-ctxDone:
+		return callOutcome{}, endedByContext
+	default:
+		return callOutcome{}, endedByConnection
+	}
 }
