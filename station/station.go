@@ -527,6 +527,10 @@ func (c *stationConn) sendCloseFrame(cause error) {
 		code, reason = websocket.CloseNormalClosure, "station stopped"
 	case errors.Is(cause, ErrReconnectRequested):
 		code, reason = websocket.CloseNormalClosure, "reconnecting"
+	case errors.Is(cause, protocol.ErrInvalidUTF8):
+		code, reason = websocket.CloseInvalidFramePayloadData, "invalid UTF-8"
+	case errors.Is(cause, protocol.ErrBinaryMessage):
+		code, reason = websocket.CloseUnsupportedData, "binary messages are not supported"
 	case errors.Is(cause, protocol.ErrInvalidMessage):
 		code, reason = websocket.CloseProtocolError, "invalid OCPP message"
 	default:
@@ -1129,7 +1133,7 @@ func (s *Station) readLoop(conn *stationConn) error {
 		}
 		conn.observeFrame(protocol.FrameInbound, data)
 		if messageType != websocket.TextMessage {
-			return fmt.Errorf("OCPP only accepts WebSocket text messages")
+			return protocol.ErrBinaryMessage
 		}
 		message, err := protocol.DecodeVersion(s.config.Version, data)
 		if err != nil {

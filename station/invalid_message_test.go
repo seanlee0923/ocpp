@@ -1,6 +1,7 @@
 package station_test
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -145,5 +146,51 @@ func TestStationStillDisconnectsOnInvalidMessageByDefault(t *testing.T) {
 		}
 		st.Stop()
 		server.Close()
+	}
+}
+
+// RFC 6455 §7.4.1: the station tells the CSMS why it ends the connection, with
+// 1003 for a binary message and 1007 for invalid UTF-8.
+func TestStationCloseCodeOfAMessageThatEndsTheConnection(t *testing.T) {
+	for _, test := range []struct {
+		name        string
+		messageType int
+		data        string
+		want        int
+	}{
+		{"binary message", websocket.BinaryMessage, `[2,"1","Reset",{}]`, websocket.CloseUnsupportedData},
+		{"invalid UTF-8", websocket.TextMessage, "[2,\"1\",\"Reset\",{\"a\":\"\xff\"}]", websocket.CloseInvalidFramePayloadData},
+		{"truncated JSON", websocket.TextMessage, `[2,"1","Reset",`, websocket.CloseProtocolError},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			upgrader := websocket.Upgrader{Subprotocols: []string{string(protocol.OCPP201)}}
+			closed := make(chan error, 1)
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				conn, err := upgrader.Upgrade(w, r, nil)
+				if err != nil {
+					return
+				}
+				defer func() { _ = conn.Close() }()
+				_ = conn.WriteMessage(test.messageType, []byte(test.data))
+				_ = conn.SetReadDeadline(time.Now().Add(3 * time.Second))
+				_, _, err = conn.ReadMessage()
+				closed <- err
+			}))
+			defer server.Close()
+			st, err := station.New(station.Config{URL: wsURL(server.URL), Identity: "CP-001", Version: protocol.OCPP201})
+			if err != nil {
+				t.Fatal(err)
+			}
+			runInBackground(t, st)
+			select {
+			case err := <-closed:
+				var closeError *websocket.CloseError
+				if !errors.As(err, &closeError) || closeError.Code != test.want {
+					t.Fatalf("closed with %v, want code %d", err, test.want)
+				}
+			case <-time.After(3 * time.Second):
+				t.Fatal("the station did not end the connection")
+			}
+		})
 	}
 }

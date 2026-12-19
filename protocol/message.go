@@ -28,6 +28,14 @@ const (
 
 var ErrInvalidMessage = errors.New("invalid OCPP message")
 
+// ErrInvalidUTF8 is the ErrInvalidMessage of a message that is not valid UTF-8.
+// RFC 6455 §8.1 requires failing the connection, with close code 1007.
+var ErrInvalidUTF8 = fmt.Errorf("%w: JSON contains invalid UTF-8", ErrInvalidMessage)
+
+// ErrBinaryMessage is the reason a connection ends when a binary WebSocket
+// message arrives: OCPP-J only uses text messages. RFC 6455 close code 1003.
+var ErrBinaryMessage = errors.New("OCPP only accepts WebSocket text messages")
+
 type UnsupportedMessageTypeError struct {
 	ID   string
 	Type MessageTypeID
@@ -147,6 +155,9 @@ func Decode(data []byte) (Message, error) {
 }
 
 func decode(data []byte, defined func(MessageTypeID) bool) (Message, error) {
+	if !utf8.Valid(data) {
+		return nil, ErrInvalidUTF8
+	}
 	if err := validateJSONSyntax(data); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrInvalidMessage, err)
 	}

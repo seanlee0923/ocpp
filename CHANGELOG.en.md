@@ -11,6 +11,11 @@ the same major version.
 
 ### Fixed
 
+- A binary message now closes the connection with code `1003`, and invalid UTF-8
+  with `1007` (RFC 6455 §7.4.1). The server used to send `1000` (normal
+  closure) for a binary message, both sides sent `1002` for invalid UTF-8, and the
+  station dropped the connection without a close frame on a binary message.
+  `protocol.ErrInvalidUTF8` and `protocol.ErrBinaryMessage` are new. ([#59](https://github.com/seanlee0923/ocpp/issues/59))
 - `null` is read as `{}` for the payload of a CALL, SEND or CALLRESULT. OCPP-J
   allows both notations when there is no payload; only `{}` used to be accepted. ([#58](https://github.com/seanlee0923/ocpp/issues/58))
 

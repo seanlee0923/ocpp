@@ -11,6 +11,10 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ### Fixed
 
+- binary 메시지를 받으면 close 코드 `1003`으로, 잘못된 UTF-8을 받으면 `1007`로 연결을 닫는다(RFC 6455
+  §7.4.1). 전에는 서버가 binary에 `1000`(정상 종료), 양쪽이 UTF-8 오류에 `1002`를 보냈고, 충전기는
+  binary에 close frame 없이 연결을 끊었다. `protocol.ErrInvalidUTF8`, `protocol.ErrBinaryMessage`가
+  새로 생겼다. ([#59](https://github.com/seanlee0923/ocpp/issues/59))
 - payload가 없는 CALL, SEND, CALLRESULT에서 `null`을 `{}`로 읽는다. OCPP-J는 두 표기를 모두
   허용하는데 전에는 `{}`만 받았다. ([#58](https://github.com/seanlee0923/ocpp/issues/58))
 

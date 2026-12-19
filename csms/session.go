@@ -410,6 +410,10 @@ func publicCloseReason(cause error) (int, string) {
 		return websocket.CloseNormalClosure, "idle timeout"
 	case errors.Is(cause, ErrPongTimeout):
 		return websocket.CloseGoingAway, "pong timeout"
+	case errors.Is(cause, protocol.ErrInvalidUTF8):
+		return websocket.CloseInvalidFramePayloadData, "invalid UTF-8"
+	case errors.Is(cause, protocol.ErrBinaryMessage):
+		return websocket.CloseUnsupportedData, "binary messages are not supported"
 	case errors.Is(cause, protocol.ErrInvalidMessage):
 		return websocket.CloseProtocolError, "invalid OCPP message"
 	default:

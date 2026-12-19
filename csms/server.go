@@ -756,7 +756,7 @@ func (s *Server) readLoop(session *Session) error {
 		}
 		session.observeFrame(protocol.FrameInbound, data)
 		if messageType != websocket.TextMessage {
-			return fmt.Errorf("OCPP only accepts WebSocket text messages")
+			return protocol.ErrBinaryMessage
 		}
 		session.markReceived()
 		message, err := protocol.DecodeVersion(session.version, data)
