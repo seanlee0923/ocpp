@@ -9,6 +9,13 @@ note를 통한 API 변경을 허용하며, `v1`부터 같은 major 내 source co
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-19
+
+OCPP 규격과 RFC를 대조해서 어긋난 곳을 맞춘 릴리스입니다. **v0.10.1에서 올릴 때 코드 수정은 필요 없지만 동작이
+달라지는 곳이 있습니다.** 2.0.1과 2.1에서 충전기가 제안하면 WebSocket 압축이 켜지고
+(`Config.DisableCompression`으로 끔), 2.1은 잘못된 응답에 `CALLRESULTERROR`로 답하며, binary와
+잘못된 UTF-8의 close 코드가 `1003`과 `1007`로 바뀝니다.
+
 ### Added
 
 - `csms.TLSCipherSuites()`: OCPP 2.0.1 A00.FR.318이 CSMS에 요구하는 TLS 암호 스위트. Go 기본 설정은
@@ -594,7 +601,8 @@ OCPP 2.1(Edition 2)을 하나의 전송 계층에서 지원합니다.
   공통 제네릭 헬퍼(`callBooted`)로 정리. 공개 메서드 이름·시그니처와 동작은
   변경되지 않았다.
 
-[Unreleased]: https://github.com/seanlee0923/ocpp/compare/v0.10.1...HEAD
+[Unreleased]: https://github.com/seanlee0923/ocpp/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/seanlee0923/ocpp/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/seanlee0923/ocpp/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/seanlee0923/ocpp/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/seanlee0923/ocpp/compare/v0.9.0...v0.9.1

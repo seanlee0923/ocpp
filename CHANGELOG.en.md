@@ -9,6 +9,15 @@ the same major version.
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-19
+
+A release that brings the library in line with the OCPP specifications and the
+RFCs. **Upgrading from v0.10.1 needs no code changes, but some behaviour
+changes.** On 2.0.1 and 2.1 WebSocket compression is on when the station offers it
+(turn it off with `Config.DisableCompression`), 2.1 answers an invalid response
+with a `CALLRESULTERROR`, and the close codes for a binary message and invalid
+UTF-8 become `1003` and `1007`.
+
 ### Added
 
 - `csms.TLSCipherSuites()`: the TLS cipher suites OCPP 2.0.1 A00.FR.318 requires of a
@@ -688,7 +697,8 @@ layer.
   helper (`callBooted`). Public method names, signatures, and behavior are
   unchanged.
 
-[Unreleased]: https://github.com/seanlee0923/ocpp/compare/v0.10.1...HEAD
+[Unreleased]: https://github.com/seanlee0923/ocpp/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/seanlee0923/ocpp/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/seanlee0923/ocpp/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/seanlee0923/ocpp/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/seanlee0923/ocpp/compare/v0.9.0...v0.9.1
